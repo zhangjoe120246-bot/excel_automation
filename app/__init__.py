@@ -1,0 +1,1 @@
+"""Excel quotation automation package."""
