@@ -6,7 +6,15 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from app.docx_service import export_quote_to_docx
-from app.excel_service import create_quote_template, create_sample_input, export_quote_to_excel, has_excel_runtime, parse_quote_input
+from app.excel_service import (
+    create_alias_layout_sample_input,
+    create_chinese_layout_sample_input,
+    create_quote_template,
+    create_sample_input,
+    export_quote_to_excel,
+    has_excel_runtime,
+    parse_quote_input,
+)
 from app.exceptions import ExportError, ValidationError
 from app.html_service import export_quote_to_html, render_quote_html
 from app.pdf_service import export_quote_to_pdf
@@ -126,6 +134,25 @@ class ExcelServiceTests(unittest.TestCase):
 
         document = parse_quote_input(self.input_path)
         self.assertEqual(len(document.items), 200)
+
+    def test_parse_quote_input_supports_alias_layout_sample(self) -> None:
+        alias_path = self.temp_path / "sample_quote_input_alias_layout.xlsx"
+        create_alias_layout_sample_input(alias_path)
+
+        document = parse_quote_input(alias_path)
+
+        self.assertEqual(document.customer_name, "Acme Trading")
+        self.assertEqual(document.head[0].value, "ACME-2026-001")
+        self.assertEqual(len(document.items), 3)
+
+    def test_parse_quote_input_supports_chinese_layout_sample(self) -> None:
+        chinese_path = self.temp_path / "sample_quote_input_chinese_layout.xlsx"
+        create_chinese_layout_sample_input(chinese_path)
+
+        document = parse_quote_input(chinese_path)
+
+        self.assertEqual(document.customer_name, "Acme Trading")
+        self.assertEqual(len(document.items), 3)
 
     def test_rendered_html_uses_template_sections(self) -> None:
         self._create_default_assets()

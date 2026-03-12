@@ -59,18 +59,19 @@ excel_automation/
 
 ## Input Contract
 
-The first worksheet uses fixed positions:
+The parser now supports multiple real-workbook variations while keeping one unified quote model.
 
-- `B1`: Customer Name
-- `B2`: Customer Address
-- `B3`: Customer Contact
-- `B4`: Quotation Number
-- `B5`: Valid From
-- `B6`: Valid Till
-- `B7`: Remark
-- `B8`: Discount
-- Row `10`: Item table headers
-- Row `11+`: Item rows
+Supported metadata patterns:
+
+- Fixed cells such as `B1:B8` with labels in column `A`
+- Row-based label/value pairs such as `Customer -> Acme Trading`
+- English and Chinese field labels for customer info, quote number, dates, remark, and discount
+
+Supported table patterns:
+
+- Auto-detect the worksheet instead of always using the first worksheet
+- Auto-detect the header row instead of assuming row `10`
+- Header aliases such as `Product Name`, `Specification`, `Qty`, `Sales Price`, `品名`, `规格型号`, `数量`, `单价`
 
 Required item columns:
 
@@ -82,6 +83,10 @@ Required item columns:
 Optional item columns:
 
 - `Unit`
+
+Layout details and exact supported aliases:
+
+- [docs/SUPPORTED_WORKBOOK_LAYOUTS.md](docs/SUPPORTED_WORKBOOK_LAYOUTS.md)
 
 ## Templates
 
@@ -135,6 +140,8 @@ Keep these beside the executable for delivery:
 
 - `templates\quote_template.xlsx`
 - `sample_data\sample_quote_input.xlsx`
+- `sample_data\sample_quote_input_alias_layout.xlsx`
+- `sample_data\sample_quote_input_chinese_layout.xlsx`
 
 To clean temporary build and test artifacts before delivery:
 
@@ -157,4 +164,4 @@ python -m pytest -q tests
 - Excel read/write is implemented with `xlwings`
 - PDF export uses `pdfme`
 - The app can export Excel, PDF, HTML, DOCX, and PNG from the same quotation data
-- The sample input can be force-refreshed with `--bootstrap`
+- `--bootstrap` refreshes all supported sample workbook layouts

@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from app.exceptions import ValidationError
-from app.validators import parse_date, validate_items, validate_meta
+from app.validators import parse_date, parse_decimal, validate_items, validate_meta
 
 
 class ValidatorTests(unittest.TestCase):
@@ -80,6 +80,9 @@ class ValidatorTests(unittest.TestCase):
 
     def test_parse_date_supports_iso(self) -> None:
         self.assertEqual(parse_date("2026-03-11").isoformat(), "2026-03-11")
+
+    def test_parse_decimal_supports_currency_prefix_and_thousands_separator(self) -> None:
+        self.assertEqual(parse_decimal("RMB 1,250.50", "单价"), Decimal("1250.50"))
 
 
 if __name__ == "__main__":

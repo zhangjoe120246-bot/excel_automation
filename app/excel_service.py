@@ -27,14 +27,26 @@ from app.config import (
     OUTPUT_DIR,
     QUOTE_TEMPLATE_PATH,
     RESOURCE_TEMPLATE_PATH,
-    REQUIRED_HEADERS,
 )
 from app.exceptions import ExportError, ValidationError
-from app.messages import ERR_EXCEL_RUNTIME, ERR_INPUT_NOT_FOUND, ERR_MISSING_HEADERS, ERR_WRITE_OUTPUT
+from app.input_mapping import (
+    build_missing_header_details,
+    detect_header_row,
+    detect_sheet_name_bonus,
+    resolve_header_row,
+    resolve_metadata_labels,
+)
+from app.messages import ERR_EXCEL_RUNTIME, ERR_INPUT_NOT_FOUND, ERR_SHEET_MISSING_HEADERS, ERR_WORKBOOK_LAYOUT, ERR_WRITE_OUTPUT
 from app.models import QuoteDocument
 from app.output_utils import build_output_filename, build_unique_output_path
 from app.quote_service import build_quote_document, format_currency
-from app.validators import normalize_header, parse_optional_decimal, validate_items, validate_meta
+from app.validators import parse_optional_decimal, validate_items, validate_meta
+
+
+HEADER_SCAN_MAX_ROWS = 30
+HEADER_SCAN_MAX_COLS = 16
+META_SCAN_MAX_ROWS = 15
+META_SCAN_MAX_COLS = 8
 
 
 def ensure_parent(path: Path) -> None:
@@ -120,8 +132,24 @@ def _normalize_scalar(value: Any) -> Any:
     return value
 
 
-def _read_table_as_dataframe(sheet: Any) -> Any:
-    table_values = sheet.range((INPUT_HEADER_ROW, 1)).expand().value
+def _normalize_matrix(value: Any) -> list[list[Any]]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        if not value:
+            return []
+        if isinstance(value[0], list):
+            return value
+        return [value]
+    return [[value]]
+
+
+def _read_matrix(sheet: Any, row_count: int, col_count: int) -> list[list[Any]]:
+    return _normalize_matrix(sheet.range((1, 1), (row_count, col_count)).value)
+
+
+def _read_table_as_dataframe(sheet: Any, header_row: int, start_col: int) -> Any:
+    table_values = sheet.range((header_row, start_col)).expand().value
     if not table_values:
         return pd.DataFrame(columns=INPUT_HEADERS)
     if not isinstance(table_values[0], list):
@@ -135,6 +163,77 @@ def _read_table_as_dataframe(sheet: Any) -> Any:
 
 def _write_dataframe(sheet: Any, start_cell: str, frame: Any, with_header: bool = True) -> None:
     sheet.range(start_cell).options(index=False, header=with_header).value = frame
+
+
+def _read_fixed_meta(sheet: Any) -> dict[str, Any]:
+    return {key: _normalize_scalar(sheet.range(cell).value) for key, cell in METADATA_CELLS.items()}
+
+
+def _analyze_sheet(sheet: Any) -> dict[str, Any]:
+    meta_payload = resolve_metadata_labels(_read_matrix(sheet, META_SCAN_MAX_ROWS, META_SCAN_MAX_COLS), fallback=_read_fixed_meta(sheet))
+    header_detection = detect_header_row(_read_matrix(sheet, HEADER_SCAN_MAX_ROWS, HEADER_SCAN_MAX_COLS))
+    score = header_detection.score + detect_sheet_name_bonus(getattr(sheet, "name", ""))
+    populated_meta = sum(1 for value in meta_payload.values() if _normalize_scalar(value))
+    return {
+        "sheet": sheet,
+        "sheet_name": getattr(sheet, "name", "Sheet1"),
+        "meta_payload": meta_payload,
+        "header_detection": header_detection,
+        "score": score + populated_meta,
+    }
+
+
+def _build_missing_headers_error(sheet_name: str, header_detection: Any) -> None:
+    missing_headers = build_missing_header_details(header_detection.missing_required_headers)
+    detected_headers = "、".join(header_detection.detected_headers) or "无"
+    if header_detection.row_number is None:
+        raise ValidationError(
+            ERR_WORKBOOK_LAYOUT.format(
+                examples=build_missing_header_details(["Item", "Description", "Quantity", "Unit Price"])
+            )
+        )
+    raise ValidationError(
+        ERR_SHEET_MISSING_HEADERS.format(
+            sheet_name=sheet_name,
+            row_number=header_detection.row_number,
+            headers=missing_headers,
+            detected_headers=detected_headers,
+        )
+    )
+
+
+def _select_input_sheet(workbook: Any) -> dict[str, Any]:
+    analyses = [_analyze_sheet(sheet) for sheet in workbook.sheets]
+    analyses.sort(key=lambda item: item["score"], reverse=True)
+    best_match = analyses[0]
+    header_detection = best_match["header_detection"]
+    if not header_detection.is_supported:
+        _build_missing_headers_error(best_match["sheet_name"], header_detection)
+    return best_match
+
+
+def _sample_items_frame() -> Any:
+    return pd.DataFrame(
+        [
+            ["Industrial Pump", "5m stainless steel inline pump", "pcs", "2", "1250"],
+            ["Pressure Valve", "High-pressure release valve", "pcs", "6", "180"],
+            ["Control Panel", "Wall-mounted control cabinet", "set", "1", "980"],
+        ],
+        columns=INPUT_HEADERS,
+    )
+
+
+def _sample_meta_payload() -> dict[str, str]:
+    return {
+        "customer_name": "Acme Trading",
+        "customer_address": "188 Harbor Road, Shanghai",
+        "customer_contact": "Liu Wei | +86 13800000000 | liu.wei@acme.com",
+        "quote_number": "ACME-2026-001",
+        "valid_from": date.today().isoformat(),
+        "valid_till": (date.today() + timedelta(days=14)).isoformat(),
+        "remark": "Installation and onsite support are included.",
+        "discount": "50",
+    }
 
 
 def create_quote_template(template_path: Path = QUOTE_TEMPLATE_PATH) -> Path:
@@ -166,29 +265,96 @@ def create_sample_input(sample_path: Path) -> Path:
             sheet.name = "Quote Input"
 
             _write_key_value_block(sheet, INPUT_LABEL_CELLS)
-            _write_key_value_block(
-                sheet,
-                {
-                    METADATA_CELLS["customer_name"]: "Acme Trading",
-                    METADATA_CELLS["customer_address"]: "188 Harbor Road, Shanghai",
-                    METADATA_CELLS["customer_contact"]: "Liu Wei | +86 13800000000 | liu.wei@acme.com",
-                    METADATA_CELLS["quote_number"]: "ACME-2026-001",
-                    METADATA_CELLS["valid_from"]: date.today().isoformat(),
-                    METADATA_CELLS["valid_till"]: (date.today() + timedelta(days=14)).isoformat(),
-                    METADATA_CELLS["remark"]: "Installation and onsite support are included.",
-                    METADATA_CELLS["discount"]: "50",
-                },
-            )
+            _write_key_value_block(sheet, {METADATA_CELLS[key]: value for key, value in _sample_meta_payload().items()})
 
-            items_frame = pd.DataFrame(
-                [
-                    ["Industrial Pump", "5m stainless steel inline pump", "pcs", "2", "1250"],
-                    ["Pressure Valve", "High-pressure release valve", "pcs", "6", "180"],
-                    ["Control Panel", "Wall-mounted control cabinet", "set", "1", "980"],
-                ],
-                columns=INPUT_HEADERS,
-            )
+            items_frame = _sample_items_frame()
             _write_dataframe(sheet, f"A{INPUT_HEADER_ROW}", items_frame, with_header=True)
+            _save_workbook(workbook, sample_path)
+        finally:
+            _close_workbook(workbook)
+    return sample_path
+
+
+def create_alias_layout_sample_input(sample_path: Path) -> Path:
+    _require_excel_stack()
+    ensure_parent(sample_path)
+    with _excel_app() as app:
+        workbook = app.books.add()
+        try:
+            sheet = workbook.sheets[0]
+            sheet.name = "Customer Quote"
+
+            meta = _sample_meta_payload()
+            sheet.range("C2").value = "Customer"
+            sheet.range("D2").value = meta["customer_name"]
+            sheet.range("C3").value = "Address"
+            sheet.range("D3").value = meta["customer_address"]
+            sheet.range("C4").value = "Contact Person"
+            sheet.range("D4").value = meta["customer_contact"]
+            sheet.range("C5").value = "Quote No"
+            sheet.range("D5").value = meta["quote_number"]
+            sheet.range("C6").value = "Quote Date"
+            sheet.range("D6").value = meta["valid_from"]
+            sheet.range("C7").value = "Valid Until"
+            sheet.range("D7").value = meta["valid_till"]
+            sheet.range("C8").value = "Notes"
+            sheet.range("D8").value = meta["remark"]
+            sheet.range("C9").value = "Discount Amount"
+            sheet.range("D9").value = meta["discount"]
+
+            alias_frame = _sample_items_frame().rename(
+                columns={
+                    "Item": "Product Name",
+                    "Description": "Specification",
+                    "Unit": "UOM",
+                    "Quantity": "Qty",
+                    "Unit Price": "Sales Price",
+                }
+            )
+            _write_dataframe(sheet, "B12", alias_frame, with_header=True)
+            _save_workbook(workbook, sample_path)
+        finally:
+            _close_workbook(workbook)
+    return sample_path
+
+
+def create_chinese_layout_sample_input(sample_path: Path) -> Path:
+    _require_excel_stack()
+    ensure_parent(sample_path)
+    with _excel_app() as app:
+        workbook = app.books.add()
+        try:
+            sheet = workbook.sheets[0]
+            sheet.name = "报价单"
+
+            meta = _sample_meta_payload()
+            sheet.range("A2").value = "客户名称"
+            sheet.range("B2").value = meta["customer_name"]
+            sheet.range("A3").value = "地址"
+            sheet.range("B3").value = meta["customer_address"]
+            sheet.range("A4").value = "联系人"
+            sheet.range("B4").value = meta["customer_contact"]
+            sheet.range("A5").value = "报价单号"
+            sheet.range("B5").value = meta["quote_number"]
+            sheet.range("A6").value = "报价日期"
+            sheet.range("B6").value = meta["valid_from"]
+            sheet.range("A7").value = "有效期至"
+            sheet.range("B7").value = meta["valid_till"]
+            sheet.range("A8").value = "备注"
+            sheet.range("B8").value = meta["remark"]
+            sheet.range("A9").value = "折扣"
+            sheet.range("B9").value = meta["discount"]
+
+            chinese_frame = _sample_items_frame().rename(
+                columns={
+                    "Item": "品名",
+                    "Description": "规格型号",
+                    "Unit": "单位",
+                    "Quantity": "数量",
+                    "Unit Price": "单价",
+                }
+            )
+            _write_dataframe(sheet, "A11", chinese_frame, with_header=True)
             _save_workbook(workbook, sample_path)
         finally:
             _close_workbook(workbook)
@@ -212,7 +378,14 @@ def bootstrap_assets() -> dict[str, Path]:
 def create_sample_assets(sample_path: Path, force: bool = False) -> Path:
     bootstrap_assets()
     if force or not sample_path.exists():
-        return create_sample_input(sample_path)
+        create_sample_input(sample_path)
+    sample_dir = sample_path.parent
+    alias_sample_path = sample_dir / "sample_quote_input_alias_layout.xlsx"
+    chinese_sample_path = sample_dir / "sample_quote_input_chinese_layout.xlsx"
+    if force or not alias_sample_path.exists():
+        create_alias_layout_sample_input(alias_sample_path)
+    if force or not chinese_sample_path.exists():
+        create_chinese_layout_sample_input(chinese_sample_path)
     return sample_path
 
 
@@ -224,27 +397,31 @@ def parse_quote_input(workbook_path: Path, template_name: str = DEFAULT_TEMPLATE
     with _excel_app() as app:
         workbook = app.books.open(str(workbook_path), read_only=True)
         try:
-            sheet = workbook.sheets[0]
-            meta_payload = {key: _normalize_scalar(sheet.range(cell).value) for key, cell in METADATA_CELLS.items()}
+            sheet_analysis = _select_input_sheet(workbook)
+            sheet = sheet_analysis["sheet"]
+            header_detection = sheet_analysis["header_detection"]
+            meta_payload = dict(sheet_analysis["meta_payload"])
             meta_payload["source_name"] = workbook_path.stem
 
-            items_frame = _read_table_as_dataframe(sheet)
+            items_frame = _read_table_as_dataframe(sheet, header_detection.row_number, header_detection.start_col)
         finally:
             _close_workbook(workbook)
 
     meta = validate_meta(meta_payload)
     discount = parse_optional_decimal(meta_payload.get("discount"), "折扣")
 
-    header_map = {normalize_header(column): column for column in items_frame.columns}
-    missing_headers = [header for header in REQUIRED_HEADERS if normalize_header(header) not in header_map]
+    header_matches = resolve_header_row(list(items_frame.columns))
+    missing_headers = [header for header in header_detection.missing_required_headers if header not in header_matches]
     if missing_headers:
-        raise ValidationError(ERR_MISSING_HEADERS.format(headers="，".join(missing_headers)))
+        _build_missing_headers_error(sheet_analysis["sheet_name"], header_detection)
 
     item_payloads: list[dict[str, Any]] = []
-    for row_offset, (_, row) in enumerate(items_frame.iterrows(), start=INPUT_DATA_START_ROW):
+    data_start_row = (header_detection.row_number or INPUT_HEADER_ROW) + 1
+    for row_offset, (_, row) in enumerate(items_frame.iterrows(), start=data_start_row):
         row_payload: dict[str, Any] = {"_row_number": row_offset}
         for header in INPUT_HEADERS:
-            source_column = header_map.get(normalize_header(header))
+            source_match = header_matches.get(header)
+            source_column = source_match.source_name if source_match else ""
             value = row.get(source_column, "") if source_column else ""
             row_payload[header] = _normalize_scalar(value)
         item_payloads.append(row_payload)

@@ -33,8 +33,13 @@ def parse_decimal(value: Any, field_name: str, row_number: int | None = None) ->
     if not raw_value:
         location = f"（第 {row_number} 行）" if row_number else ""
         raise ValidationError(ERR_EMPTY_VALUE.format(field=field_name, location=location))
+    normalized_value = raw_value.replace(",", "").replace(" ", "")
+    normalized_value = normalized_value.replace("￥", "").replace("¥", "")
+    normalized_value = normalized_value.removeprefix("RMB").removeprefix("rmb").removeprefix("CNY").removeprefix("cny")
+    if normalized_value.startswith("(") and normalized_value.endswith(")"):
+        normalized_value = f"-{normalized_value[1:-1]}"
     try:
-        return Decimal(raw_value)
+        return Decimal(normalized_value)
     except InvalidOperation as exc:
         location = f"（第 {row_number} 行）" if row_number else ""
         raise ValidationError(ERR_INVALID_NUMBER.format(field=field_name, location=location)) from exc
