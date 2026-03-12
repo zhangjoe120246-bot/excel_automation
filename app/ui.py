@@ -129,51 +129,52 @@ class QuoteAutomationApp:
         )
         canvas.create_window((0, 0), window=shell, anchor="nw", tags=("shell_window",))
 
-        shell.grid_columnconfigure(0, weight=5)
-        shell.grid_columnconfigure(1, weight=6)
+        shell.grid_columnconfigure(0, weight=4)
+        shell.grid_columnconfigure(1, weight=9)
 
-        self._build_hero(shell).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 16))
+        self._build_header(shell).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 16))
 
-        left_column = tk.Frame(shell, bg=self.shell_bg)
+        left_column = tk.Frame(shell, bg=self.shell_bg, width=360)
         left_column.grid(row=1, column=0, sticky="new", padx=(0, 14))
+        left_column.grid_propagate(False)
 
         right_column = tk.Frame(shell, bg=self.shell_bg)
         right_column.grid(row=1, column=1, sticky="new")
 
         source_card, source_body = self._create_card(
             left_column,
-            eyebrow="QUOTATION INTAKE",
-            title="输入与校验",
-            description="先选输入 Excel 和输出目录，再决定是否生成报价文件。",
+            eyebrow="INTAKE",
+            title="输入源",
+            description="选择输入 Excel 和输出目录。",
         )
         source_card.pack(fill="x", anchor="n")
         self._build_source_card(source_body)
 
-        insight_card, insight_body = self._create_card(
-            left_column,
-            eyebrow="INPUT SUMMARY",
-            title="输入分析摘要",
-            description="这里显示当前文件的可解析状态、兼容范围和最近一次导出结果。",
-        )
-        insight_card.pack(fill="x", anchor="n", pady=(14, 0))
-        self._build_insight_card(insight_body)
-
         action_card, action_body = self._create_card(
-            right_column,
-            eyebrow="OUTPUT STUDIO",
-            title="导出与生成",
-            description="输出组合和主操作集中在这里，优先保证首屏可点可用。",
+            left_column,
+            eyebrow="OUTPUT",
+            title="导出动作",
+            description="先分析，再导出。",
         )
-        action_card.pack(fill="x", anchor="n")
+        action_card.pack(fill="x", anchor="n", pady=(14, 0))
         self._build_action_card(action_body)
+
+        insight_card, insight_body = self._create_card(
+            right_column,
+            eyebrow="WORKSPACE STATUS",
+            title="输入分析与导出结果",
+            description="只保留当前文件状态、兼容范围和最近结果。",
+        )
+        insight_card.pack(fill="x", anchor="n", pady=(0, 14))
+        self._build_insight_card(insight_body)
 
         template_card, template_body = self._create_card(
             right_column,
-            eyebrow="TEMPLATE",
-            title="模板与预览",
-            description="模板只负责视觉风格和版式，不抢占主操作区域。",
+            eyebrow="QUOTR TEMPLATE STAGE",
+            title="模板舞台与预览",
+            description="按参考项目，把模板预览作为主视觉区域。",
         )
-        template_card.pack(fill="x", anchor="n", pady=(14, 0))
+        template_card.pack(fill="x", anchor="n")
         self._build_template_card(template_body)
 
         for variable in (self.template_name, self.input_path, self.output_dir):
@@ -208,14 +209,14 @@ class QuoteAutomationApp:
             selectforeground=[("readonly", self.deep_ink)],
         )
 
-    def _build_hero(self, parent: tk.Misc) -> tk.Frame:
+    def _build_header(self, parent: tk.Misc) -> tk.Frame:
         hero = tk.Frame(
             parent,
             bg=self.hero_bg,
             highlightthickness=1,
             highlightbackground=self.hero_edge,
-            padx=24,
-            pady=18,
+            padx=18,
+            pady=14,
         )
         hero.grid_columnconfigure(0, weight=3)
         hero.grid_columnconfigure(1, weight=2)
@@ -228,27 +229,27 @@ class QuoteAutomationApp:
             text="QUOTATION STUDIO",
             bg=self.hero_bg,
             fg="#E7A28D",
-            font=("Segoe UI Semibold", 10),
+            font=("Segoe UI Semibold", 9),
         ).pack(anchor="w")
         tk.Label(
             left,
             text="Quotr 风格的本地报价工作台",
             bg=self.hero_bg,
             fg="#FFF9F2",
-            font=("Georgia", 22, "bold"),
-        ).pack(anchor="w", pady=(8, 6))
+            font=("Georgia", 18, "bold"),
+        ).pack(anchor="w", pady=(6, 4))
         tk.Label(
             left,
-            text="把输入校验、模板选择和多格式导出收进同一工作面，优先保证模板感和输出链路。",
+            text="左侧控制输入与导出，右侧把模板预览做成主画面。",
             bg=self.hero_bg,
             fg="#D0D8DF",
-            font=("Segoe UI", 10),
-            wraplength=500,
+            font=("Segoe UI", 9),
+            wraplength=420,
             justify="left",
         ).pack(anchor="w")
 
         badge_row = tk.Frame(left, bg=self.hero_bg)
-        badge_row.pack(anchor="w", pady=(14, 0))
+        badge_row.pack(anchor="w", pady=(10, 0))
         for text, background, foreground in (
             ("Excel 输入", "#2A3540", "#F5E8D7"),
             ("模板切换", "#F0D3C7", "#281A16"),
@@ -259,12 +260,12 @@ class QuoteAutomationApp:
                 text=text,
                 bg=background,
                 fg=foreground,
-                font=("Segoe UI Semibold", 9),
-                padx=10,
-                pady=5,
+                font=("Segoe UI Semibold", 8),
+                padx=8,
+                pady=4,
             ).pack(side="left", padx=(0, 8))
 
-        right = tk.Frame(hero, bg="#F6EFE8", highlightthickness=1, highlightbackground="#D7C6B7", padx=18, pady=16)
+        right = tk.Frame(hero, bg="#F6EFE8", highlightthickness=1, highlightbackground="#D7C6B7", padx=16, pady=14)
         right.grid(row=0, column=1, sticky="nsew")
         tk.Label(
             right,
@@ -278,9 +279,9 @@ class QuoteAutomationApp:
             text="Simple",
             bg="#F6EFE8",
             fg=self.deep_ink,
-            font=("Georgia", 19, "bold"),
+            font=("Georgia", 18, "bold"),
         )
-        self.hero_metric_label.pack(anchor="w", pady=(8, 6))
+        self.hero_metric_label.pack(anchor="w", pady=(6, 4))
         self.hero_caption_label = tk.Label(
             right,
             text="3 种格式已启用",
@@ -294,10 +295,10 @@ class QuoteAutomationApp:
             text="模板色彩、导出组合与主按钮强调色会同步联动",
             bg="#F6EFE8",
             fg=self.deep_ink,
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 8),
             wraplength=280,
             justify="left",
-        ).pack(anchor="w", pady=(12, 0))
+        ).pack(anchor="w", pady=(8, 0))
         return hero
 
     def _create_card(self, parent: tk.Misc, *, eyebrow: str, title: str, description: str) -> tuple[tk.Frame, tk.Frame]:
@@ -363,7 +364,7 @@ class QuoteAutomationApp:
         ).pack(anchor="w")
         tk.Label(
             intake_hint,
-            text="先检查输入，再确认模板，最后一次性导出到目标目录。",
+            text="输入 -> 分析 -> 导出",
             bg="#FFF9F3",
             fg=self.deep_ink,
             font=("Segoe UI", 10),
@@ -436,7 +437,7 @@ class QuoteAutomationApp:
             fg=self.deep_ink,
             font=("Segoe UI", 10),
             justify="left",
-            wraplength=420,
+            wraplength=360,
         )
         self.analysis_summary_label.pack(anchor="w", pady=(8, 0))
 
@@ -461,9 +462,29 @@ class QuoteAutomationApp:
             fg=self.deep_ink,
             font=("Segoe UI", 9),
             justify="left",
-            wraplength=200,
+            wraplength=240,
         )
         self.compatibility_label.pack(anchor="w", pady=(8, 0))
+
+        recent_panel = tk.Frame(card, bg="#FFF9F3", highlightthickness=1, highlightbackground="#E6D7CA", padx=14, pady=12)
+        recent_panel.pack(fill="x", pady=(12, 0))
+        tk.Label(
+            recent_panel,
+            text="最近导出",
+            bg="#FFF9F3",
+            fg=self.muted_ink,
+            font=("Segoe UI Semibold", 9),
+        ).pack(anchor="w")
+        self.recent_outputs_label = tk.Label(
+            recent_panel,
+            text="还没有生成结果。导出完成后会在这里显示最新文件。",
+            bg="#FFF9F3",
+            fg=self.deep_ink,
+            font=("Segoe UI", 9),
+            justify="left",
+            wraplength=720,
+        )
+        self.recent_outputs_label.pack(anchor="w", pady=(8, 0))
 
     def _build_template_card(self, card: tk.Frame) -> None:
         tk.Label(card, text=UI_TEMPLATE_LABEL, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).pack(
@@ -481,7 +502,7 @@ class QuoteAutomationApp:
         template_box.bind("<<ComboboxSelected>>", self._on_template_selected)
         self.template_combobox = template_box
 
-        preview = tk.Frame(card, bg="#F8EFE8", highlightthickness=1, highlightbackground="#E4D5C8", padx=20, pady=20, height=280)
+        preview = tk.Frame(card, bg="#F8EFE8", highlightthickness=1, highlightbackground="#E4D5C8", padx=24, pady=24, height=420)
         preview.pack(fill="x")
         preview.pack_propagate(False)
         self.template_preview_panel = preview
@@ -500,16 +521,16 @@ class QuoteAutomationApp:
             text="Editorial Balance",
             bg="#F8EFE8",
             fg=self.deep_ink,
-            font=("Georgia", 20, "bold"),
+            font=("Georgia", 24, "bold"),
         )
-        self.template_title_label.pack(anchor="w", pady=(12, 10))
+        self.template_title_label.pack(anchor="w", pady=(16, 12))
         self.template_summary_label = tk.Label(
             preview,
             text="",
             bg="#F8EFE8",
             fg=self.muted_ink,
-            font=("Segoe UI", 11),
-            wraplength=420,
+            font=("Segoe UI", 12),
+            wraplength=520,
             justify="left",
         )
         self.template_summary_label.pack(anchor="w")
@@ -575,26 +596,6 @@ class QuoteAutomationApp:
             cursor="hand2",
         )
         self.generate_button.pack(fill="x", pady=(0, 14))
-
-        recent_panel = tk.Frame(card, bg="#FFF9F3", highlightthickness=1, highlightbackground="#E6D7CA", padx=14, pady=12)
-        recent_panel.pack(fill="x", pady=(0, 12))
-        tk.Label(
-            recent_panel,
-            text="最近导出",
-            bg="#FFF9F3",
-            fg=self.muted_ink,
-            font=("Segoe UI Semibold", 9),
-        ).pack(anchor="w")
-        self.recent_outputs_label = tk.Label(
-            recent_panel,
-            text="还没有生成结果。导出完成后会在这里显示最新文件。",
-            bg="#FFF9F3",
-            fg=self.deep_ink,
-            font=("Segoe UI", 9),
-            justify="left",
-            wraplength=360,
-        )
-        self.recent_outputs_label.pack(anchor="w", pady=(8, 0))
 
         tk.Label(
             card,
