@@ -107,6 +107,36 @@ class ExporterUnitTests(unittest.TestCase):
         self.assertEqual(content[3]["table"][0][0][".b"], "CUSTOMER")
         self.assertIn("Customer Acceptance", [entry[".b"] for entry in content if ".b" in entry])
 
+    def test_export_quote_to_pdf_uses_unicode_font_style_when_available(self) -> None:
+        document = build_sample_document()
+        document.customer[0] = "上海星河贸易有限公司"
+        captured_payloads: list[dict[str, object]] = []
+
+        def fake_build_pdf(pdf_document: dict[str, object], buffer) -> None:
+            captured_payloads.append(pdf_document)
+            buffer.write(b"%PDF-1.7\n")
+
+        with (
+            patch("app.pdf_service._resolve_pdf_unicode_font_family", return_value="ExcelAutomationCJK"),
+            patch("app.pdf_service.build_pdf", side_effect=fake_build_pdf),
+        ):
+            export_quote_to_pdf(document, self.work_dir / "unicode.pdf")
+
+        self.assertEqual(captured_payloads[0]["style"]["f"], "ExcelAutomationCJK")
+        customer_cell = captured_payloads[0]["sections"][0]["content"][3]["table"][1][0]
+        self.assertEqual(customer_cell["style"]["f"], "ExcelAutomationCJK")
+
+    def test_export_quote_to_pdf_raises_clear_error_for_unicode_without_fonttools(self) -> None:
+        document = build_sample_document()
+        document.customer[0] = "上海星河贸易有限公司"
+
+        with (
+            patch("app.pdf_service._resolve_pdf_unicode_font_family", return_value=None),
+            patch("app.pdf_service._has_fonttools", return_value=False),
+        ):
+            with self.assertRaisesRegex(ExportError, "缺少 fonttools"):
+                export_quote_to_pdf(document, self.work_dir / "unicode.pdf")
+
     def test_measure_layout_reflects_acceptance_section(self) -> None:
         with_accept = _measure_layout(build_sample_document(accept=True), FakeCanvas(), 1240)
         without_accept = _measure_layout(build_sample_document(accept=False), FakeCanvas(), 1240)
