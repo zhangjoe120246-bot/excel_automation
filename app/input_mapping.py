@@ -145,6 +145,27 @@ HEADER_ALIAS_EXAMPLES = {
     "Quantity": "Quantity / Qty / 数量",
     "Unit Price": "Unit Price / Price / 单价",
 }
+OUTPUT_TEMPLATE_HEADER_ALIASES = {
+    "description_like": (
+        "Description of Work",
+        "Description",
+        "Work Description",
+        "Service Description",
+    ),
+    "quantity_like": (
+        "Qty",
+        "Quantity",
+    ),
+    "unit_price_like": (
+        "Unit Price",
+        "Price",
+    ),
+    "amount_like": (
+        "Amount",
+        "Line Total",
+        "Total",
+    ),
+}
 
 
 def normalize_lookup_token(value: Any) -> str:
@@ -166,6 +187,10 @@ METADATA_ALIAS_INDEX = {
 }
 WORKSHEET_NAME_INDEX = {normalize_lookup_token(alias) for alias in WORKSHEET_NAME_ALIASES}
 CANONICAL_HEADER_INDEX = {normalize_lookup_token(header): header for header in INPUT_HEADERS}
+OUTPUT_TEMPLATE_INDEX = {
+    group_name: {normalize_lookup_token(alias) for alias in aliases}
+    for group_name, aliases in OUTPUT_TEMPLATE_HEADER_ALIASES.items()
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,3 +300,18 @@ def build_missing_header_details(missing_headers: list[str]) -> str:
 
 def detect_sheet_name_bonus(sheet_name: str) -> int:
     return 15 if normalize_lookup_token(sheet_name) in WORKSHEET_NAME_INDEX else 0
+
+
+def looks_like_output_template(header_values: list[Any]) -> bool:
+    tokens = {normalize_lookup_token(value) for value in header_values if normalize_text(value)}
+    if not tokens:
+        return False
+
+    has_item = any(token in CANONICAL_HEADER_INDEX and CANONICAL_HEADER_INDEX[token] == "Item" for token in tokens)
+    if has_item:
+        return False
+
+    return all(
+        any(token in OUTPUT_TEMPLATE_INDEX[group_name] for token in tokens)
+        for group_name in ("description_like", "quantity_like", "unit_price_like", "amount_like")
+    )

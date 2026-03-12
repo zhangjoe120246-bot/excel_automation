@@ -260,8 +260,9 @@ class RealWorkbookParsingTests(unittest.TestCase):
 
         message = str(context.exception)
         self.assertIn("QUOTE", message)
-        self.assertIn("Item", message)
-        self.assertIn("Product Name", message)
+        self.assertIn("最终报价模板", message)
+        self.assertIn("DESCRIPTION OF WORK", message)
+        self.assertIn("AMOUNT", message)
 
 
 if __name__ == "__main__":

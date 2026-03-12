@@ -33,10 +33,18 @@ from app.input_mapping import (
     build_missing_header_details,
     detect_header_row,
     detect_sheet_name_bonus,
+    looks_like_output_template,
     resolve_header_row,
     resolve_metadata_labels,
 )
-from app.messages import ERR_EXCEL_RUNTIME, ERR_INPUT_NOT_FOUND, ERR_SHEET_MISSING_HEADERS, ERR_WORKBOOK_LAYOUT, ERR_WRITE_OUTPUT
+from app.messages import (
+    ERR_EXCEL_RUNTIME,
+    ERR_INPUT_NOT_FOUND,
+    ERR_OUTPUT_TEMPLATE_LAYOUT,
+    ERR_SHEET_MISSING_HEADERS,
+    ERR_WORKBOOK_LAYOUT,
+    ERR_WRITE_OUTPUT,
+)
 from app.models import QuoteDocument
 from app.output_utils import build_output_filename, build_unique_output_path
 from app.quote_service import build_quote_document, format_currency
@@ -186,6 +194,13 @@ def _analyze_sheet(sheet: Any) -> dict[str, Any]:
 def _build_missing_headers_error(sheet_name: str, header_detection: Any) -> None:
     missing_headers = build_missing_header_details(header_detection.missing_required_headers)
     detected_headers = "、".join(header_detection.detected_headers) or "无"
+    if looks_like_output_template(header_detection.header_values):
+        raise ValidationError(
+            ERR_OUTPUT_TEMPLATE_LAYOUT.format(
+                sheet_name=sheet_name,
+                detected_headers=detected_headers,
+            )
+        )
     if header_detection.row_number is None:
         raise ValidationError(
             ERR_WORKBOOK_LAYOUT.format(
