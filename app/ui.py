@@ -926,7 +926,7 @@ class QuoteAutomationApp:
             self.template_title_label.configure(text=copy["headline"], bg=sheet_bg, fg=accent if template.name == "simple" else "#FFF9F2")
         if self.template_summary_label is not None:
             self.template_summary_label.configure(text=copy["summary"], bg=sheet_bg, fg=self.muted_ink)
-        for chip, text in zip(self.template_chip_labels, copy["chips"], strict=True):
+        for chip, text in zip(self.template_chip_labels, copy["chips"]):
             chip.configure(text=text, bg=accent_soft, fg=accent_deep)
         if self.preview_customer_title_label is not None:
             self.preview_customer_title_label.configure(bg=info_bg, fg=info_fg)
