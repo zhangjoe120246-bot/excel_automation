@@ -103,12 +103,12 @@ class QuoteAutomationApp:
         self._configure_styles()
         self.root.configure(bg=self.base_bg)
 
-        shell = tk.Frame(self.root, bg=self.shell_bg, padx=26, pady=24)
+        shell = tk.Frame(self.root, bg=self.shell_bg, padx=22, pady=20)
         shell.pack(fill="both", expand=True)
         shell.grid_columnconfigure(0, weight=7)
         shell.grid_columnconfigure(1, weight=5)
 
-        self._build_hero(shell).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 22))
+        self._build_hero(shell).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 16))
 
         left_column = tk.Frame(shell, bg=self.shell_bg)
         left_column.grid(row=1, column=0, sticky="new", padx=(0, 14))
@@ -126,12 +126,12 @@ class QuoteAutomationApp:
         self._build_source_card(source_body)
 
         helper_card, helper_body = self._create_card(
-            left_column,
+            shell,
             eyebrow="说明",
             title="输入规则",
             description="当前版本支持固定布局、英文别名布局与中文布局三类输入方式。",
         )
-        helper_card.pack(fill="x", anchor="n", pady=(14, 0))
+        helper_card.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(14, 0))
         self._build_helper_card(helper_body)
 
         template_card, template_body = self._create_card(
@@ -190,8 +190,8 @@ class QuoteAutomationApp:
             bg=self.hero_bg,
             highlightthickness=1,
             highlightbackground=self.hero_edge,
-            padx=28,
-            pady=22,
+            padx=24,
+            pady=18,
         )
         hero.grid_columnconfigure(0, weight=3)
         hero.grid_columnconfigure(1, weight=2)
@@ -211,20 +211,20 @@ class QuoteAutomationApp:
             text="面向交付的报价单生成工具",
             bg=self.hero_bg,
             fg="#FFF9F2",
-            font=("Georgia", 24, "bold"),
-        ).pack(anchor="w", pady=(10, 8))
+            font=("Georgia", 22, "bold"),
+        ).pack(anchor="w", pady=(8, 6))
         tk.Label(
             left,
             text="从输入校验、模板选择到多格式导出，把报价流程收敛为一条清晰、可复用的本地工作流。",
             bg=self.hero_bg,
             fg="#D0D8DF",
-            font=("Segoe UI", 11),
-            wraplength=520,
+            font=("Segoe UI", 10),
+            wraplength=500,
             justify="left",
         ).pack(anchor="w")
 
         badge_row = tk.Frame(left, bg=self.hero_bg)
-        badge_row.pack(anchor="w", pady=(18, 0))
+        badge_row.pack(anchor="w", pady=(14, 0))
         for text, background, foreground in (
             ("Excel 输入", "#2A3540", "#F5E8D7"),
             ("模板切换", "#F0D3C7", "#281A16"),
@@ -240,7 +240,7 @@ class QuoteAutomationApp:
                 pady=5,
             ).pack(side="left", padx=(0, 8))
 
-        right = tk.Frame(hero, bg="#F6EFE8", highlightthickness=1, highlightbackground="#D7C6B7", padx=18, pady=18)
+        right = tk.Frame(hero, bg="#F6EFE8", highlightthickness=1, highlightbackground="#D7C6B7", padx=18, pady=16)
         right.grid(row=0, column=1, sticky="nsew")
         tk.Label(
             right,
@@ -254,9 +254,9 @@ class QuoteAutomationApp:
             text="Simple",
             bg="#F6EFE8",
             fg=self.deep_ink,
-            font=("Georgia", 21, "bold"),
+            font=("Georgia", 19, "bold"),
         )
-        self.hero_metric_label.pack(anchor="w", pady=(10, 6))
+        self.hero_metric_label.pack(anchor="w", pady=(8, 6))
         self.hero_caption_label = tk.Label(
             right,
             text="3 种格式已启用",
@@ -270,10 +270,10 @@ class QuoteAutomationApp:
             text="模板色彩、导出组合与主按钮强调色会同步联动",
             bg="#F6EFE8",
             fg=self.deep_ink,
-            font=("Segoe UI", 10),
+            font=("Segoe UI", 9),
             wraplength=280,
             justify="left",
-        ).pack(anchor="w", pady=(16, 0))
+        ).pack(anchor="w", pady=(12, 0))
         return hero
 
     def _create_card(self, parent: tk.Misc, *, eyebrow: str, title: str, description: str) -> tuple[tk.Frame, tk.Frame]:
@@ -282,23 +282,23 @@ class QuoteAutomationApp:
             bg=self.card_bg,
             highlightthickness=1,
             highlightbackground=self.card_edge,
-            padx=22,
-            pady=20,
+            padx=20,
+            pady=18,
         )
         tk.Label(card, text=eyebrow.upper(), bg=self.card_bg, fg="#A36C55", font=("Segoe UI Semibold", 9)).pack(anchor="w")
         tk.Label(card, text=title, bg=self.card_bg, fg=self.deep_ink, font=("Georgia", 18, "bold")).pack(
             anchor="w",
-            pady=(8, 4),
+            pady=(6, 4),
         )
         tk.Label(
             card,
             text=description,
             bg=self.card_bg,
             fg=self.muted_ink,
-            font=("Segoe UI", 10),
+            font=("Segoe UI", 9),
             wraplength=420,
             justify="left",
-        ).pack(anchor="w", pady=(0, 18))
+        ).pack(anchor="w", pady=(0, 14))
         body = tk.Frame(card, bg=self.card_bg)
         body.pack(fill="x")
         return card, body
@@ -386,9 +386,9 @@ class QuoteAutomationApp:
                 text=line,
                 bg=self.card_bg,
                 fg=self.muted_ink,
-                font=("Segoe UI", 10),
+                font=("Segoe UI", 9),
                 justify="left",
-            ).pack(anchor="w", pady=(6, 0))
+            ).pack(anchor="w", pady=(4, 0))
 
     def _build_template_card(self, card: tk.Frame) -> None:
         tk.Label(card, text=UI_TEMPLATE_LABEL, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).pack(
