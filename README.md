@@ -4,6 +4,12 @@ This repository now follows a `Quotr-style` quotation architecture in Python.
 
 Current version: `1.1.0`
 
+Core stack:
+
+- `pandas` for tabular data shaping
+- `xlwings` for Excel input/output automation
+- `pdfme` for PDF generation
+
 The product shape is:
 
 - Read one standardized Excel input file
@@ -21,12 +27,12 @@ This project now uses these local references:
 
 Gap analysis:
 
-- [docs/QUOTR_GAP_ANALYSIS.md](C:/Users/gg/excel_automation/docs/QUOTR_GAP_ANALYSIS.md)
+- [docs/QUOTR_GAP_ANALYSIS.md](C:/Users/gg/excel_automation_worktrees/pandas-xlwings-pdfme/docs/QUOTR_GAP_ANALYSIS.md)
 
 ## Project Structure
 
 ```text
-excel_automation/
+pandas-xlwings-pdfme/
   app/
     main.py
     ui.py
@@ -96,6 +102,11 @@ python -m app.main --input sample_data\sample_quote_input.xlsx --output output -
 python -m app.main --ui
 ```
 
+Requirements:
+
+- Python environment with the packages in `requirements.txt`
+- Local Microsoft Excel installation for `xlwings`
+
 ## Desktop UI
 
 The UI supports:
@@ -139,6 +150,7 @@ python -m pytest -q tests
 ## Notes
 
 - The project uses local files only
-- PDF export currently uses `reportlab`
+- Excel read/write is implemented with `xlwings`
+- PDF export uses `pdfme`
 - The app can export Excel, PDF, and HTML from the same quotation data
 - The sample input can be force-refreshed with `--bootstrap`

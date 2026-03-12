@@ -9,6 +9,7 @@ Current version: `1.1.0`
 ## Before Running
 
 - Install the project dependencies
+- Ensure Microsoft Excel is installed locally for `xlwings`
 - Run the bootstrap command once to refresh the sample input
 
 ## Input File Rules

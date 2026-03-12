@@ -1,9 +1,8 @@
+import importlib.util
 from pathlib import Path
 import shutil
 import unittest
 from unittest.mock import patch
-
-from openpyxl import load_workbook
 
 from app.excel_service import create_quote_template, create_sample_input, export_quote_to_excel, parse_quote_input
 from app.exceptions import ExportError, ValidationError
@@ -12,6 +11,13 @@ from app.pdf_service import export_quote_to_pdf
 from app.template_registry import get_template, list_templates
 
 
+STACK_AVAILABLE = all(importlib.util.find_spec(name) for name in ("pandas", "xlwings", "pdfme"))
+
+if STACK_AVAILABLE:
+    import xlwings as xw
+
+
+@unittest.skipUnless(STACK_AVAILABLE, "pandas + xlwings + pdfme dependencies are required for integration tests.")
 class ExcelServiceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_path = Path("output") / "test_work" / self._testMethodName
@@ -27,6 +33,18 @@ class ExcelServiceTests(unittest.TestCase):
     def _create_default_assets(self) -> None:
         create_sample_input(self.input_path)
         create_quote_template(self.template_path)
+
+    def _edit_workbook(self, path: Path, callback) -> None:
+        app = xw.App(visible=False, add_book=False)
+        try:
+            workbook = app.books.open(str(path))
+            try:
+                callback(workbook.sheets[0])
+                workbook.save()
+            finally:
+                workbook.close()
+        finally:
+            app.quit()
 
     def test_parse_and_export_quote_files(self) -> None:
         self._create_default_assets()
@@ -45,10 +63,7 @@ class ExcelServiceTests(unittest.TestCase):
 
     def test_parse_quote_input_rejects_missing_required_headers(self) -> None:
         self._create_default_assets()
-        workbook = load_workbook(self.input_path)
-        sheet = workbook.active
-        sheet["D10"] = "Amount"
-        workbook.save(self.input_path)
+        self._edit_workbook(self.input_path, lambda sheet: setattr(sheet.range("D10"), "value", "Amount"))
 
         with self.assertRaises(ValidationError) as context:
             parse_quote_input(self.input_path)
@@ -70,20 +85,14 @@ class ExcelServiceTests(unittest.TestCase):
         self._create_default_assets()
         document = parse_quote_input(self.input_path)
 
-        with patch("app.excel_service.Workbook") as mocked_workbook_type:
-            workbook = load_workbook(self.template_path)
-            mocked_workbook_type.return_value = workbook
-            with patch.object(workbook, "save", side_effect=PermissionError):
-                with self.assertRaises(ExportError) as context:
-                    export_quote_to_excel(document, self.output_dir, self.template_path)
+        with patch("app.excel_service._save_workbook", side_effect=PermissionError):
+            with self.assertRaises(ExportError) as context:
+                export_quote_to_excel(document, self.output_dir, self.template_path)
         self.assertIn("无法写入输出文件", str(context.exception))
 
     def test_parse_quote_input_supports_chinese_customer_name(self) -> None:
         self._create_default_assets()
-        workbook = load_workbook(self.input_path)
-        sheet = workbook.active
-        sheet["B1"] = "上海星河贸易有限公司"
-        workbook.save(self.input_path)
+        self._edit_workbook(self.input_path, lambda sheet: setattr(sheet.range("B1"), "value", "上海星河贸易有限公司"))
 
         document = parse_quote_input(self.input_path)
         excel_path = export_quote_to_excel(document, self.output_dir, self.template_path)
@@ -93,15 +102,16 @@ class ExcelServiceTests(unittest.TestCase):
 
     def test_parse_quote_input_handles_large_row_count(self) -> None:
         self._create_default_assets()
-        workbook = load_workbook(self.input_path)
-        sheet = workbook.active
-        for row_index in range(11, 211):
-            sheet.cell(row=row_index, column=1).value = f"Item {row_index}"
-            sheet.cell(row=row_index, column=2).value = f"Description {row_index}"
-            sheet.cell(row=row_index, column=3).value = "pcs"
-            sheet.cell(row=row_index, column=4).value = "2"
-            sheet.cell(row=row_index, column=5).value = "10"
-        workbook.save(self.input_path)
+
+        def write_rows(sheet) -> None:
+            for row_index in range(11, 211):
+                sheet.range(f"A{row_index}").value = f"Item {row_index}"
+                sheet.range(f"B{row_index}").value = f"Description {row_index}"
+                sheet.range(f"C{row_index}").value = "pcs"
+                sheet.range(f"D{row_index}").value = "2"
+                sheet.range(f"E{row_index}").value = "10"
+
+        self._edit_workbook(self.input_path, write_rows)
 
         document = parse_quote_input(self.input_path)
         self.assertEqual(len(document.items), 200)

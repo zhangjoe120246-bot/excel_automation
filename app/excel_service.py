@@ -1,11 +1,20 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 import shutil
+from typing import Any, Iterator
 
-from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+try:
+    import pandas as pd
+except ImportError:  # pragma: no cover
+    pd = None
+
+try:
+    import xlwings as xw
+except ImportError:  # pragma: no cover
+    xw = None
 
 from app.config import (
     DEFAULT_TEMPLATE,
@@ -24,77 +33,127 @@ from app.messages import ERR_INPUT_NOT_FOUND, ERR_MISSING_HEADERS, ERR_WRITE_OUT
 from app.models import QuoteDocument
 from app.output_utils import build_unique_output_path, sanitize_filename
 from app.quote_service import build_quote_document, format_currency
-from app.template_registry import get_template
 from app.validators import normalize_header, parse_optional_decimal, validate_items, validate_meta
-
-
-THIN_BORDER = Border(
-    left=Side(style="thin", color="000000"),
-    right=Side(style="thin", color="000000"),
-    top=Side(style="thin", color="000000"),
-    bottom=Side(style="thin", color="000000"),
-)
 
 
 def ensure_parent(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
 
 
-def create_quote_template(template_path: Path = QUOTE_TEMPLATE_PATH) -> Path:
-    ensure_parent(template_path)
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "Quotation Layout"
+def _require_excel_stack() -> None:
+    missing: list[str] = []
+    if pd is None:
+        missing.append("pandas")
+    if xw is None:
+        missing.append("xlwings")
+    if missing:
+        raise ExportError(f"Excel workflow requires {', '.join(missing)}. Install dependencies first.")
 
-    sheet["A1"] = "Quotr-style Excel layout preview"
-    sheet["A1"].font = Font(size=18, bold=True)
-    sheet["A3"] = "This workbook is a reference template."
-    sheet["A4"] = "Actual export files are generated from the Python template system."
-    sheet["A6"] = "Available templates:"
-    sheet["A7"] = "simple"
-    sheet["A8"] = "apple"
-    workbook.save(template_path)
+
+@contextmanager
+def _excel_app() -> Iterator[Any]:
+    _require_excel_stack()
+    app = xw.App(visible=False, add_book=False)
+    try:
+        yield app
+    finally:
+        app.quit()
+
+
+def _close_workbook(workbook: Any) -> None:
+    try:
+        workbook.close()
+    except Exception:  # pragma: no cover
+        pass
+
+
+def _save_workbook(workbook: Any, output_path: Path) -> None:
+    workbook.save(str(output_path))
+
+
+def _write_key_value_block(sheet: Any, cells: dict[str, Any]) -> None:
+    for cell, value in cells.items():
+        sheet.range(cell).value = value
+
+
+def _normalize_scalar(value: Any) -> Any:
+    if pd is not None and pd.isna(value):
+        return ""
+    return value
+
+
+def _read_table_as_dataframe(sheet: Any) -> Any:
+    table_values = sheet.range((INPUT_HEADER_ROW, 1)).expand().value
+    if not table_values:
+        return pd.DataFrame(columns=INPUT_HEADERS)
+    if not isinstance(table_values[0], list):
+        table_values = [table_values]
+
+    headers = [_normalize_scalar(header) for header in table_values[0]]
+    data_rows = table_values[1:]
+    frame = pd.DataFrame(data_rows, columns=headers)
+    return frame.where(frame.notna(), "")
+
+
+def _write_dataframe(sheet: Any, start_cell: str, frame: Any, with_header: bool = True) -> None:
+    sheet.range(start_cell).options(index=False, header=with_header).value = frame
+
+
+def create_quote_template(template_path: Path = QUOTE_TEMPLATE_PATH) -> Path:
+    _require_excel_stack()
+    ensure_parent(template_path)
+    with _excel_app() as app:
+        workbook = app.books.add()
+        try:
+            sheet = workbook.sheets[0]
+            sheet.name = "Quotation Layout"
+            sheet.range("A1").value = "Quotation layout preview"
+            sheet.range("A3").value = "This workbook is a reference template."
+            sheet.range("A4").value = "Production files are generated with pandas + xlwings."
+            sheet.range("A6").value = "Available templates:"
+            sheet.range("A7").value = [["simple"], ["apple"]]
+            _save_workbook(workbook, template_path)
+        finally:
+            _close_workbook(workbook)
     return template_path
 
 
 def create_sample_input(sample_path: Path) -> Path:
+    _require_excel_stack()
     ensure_parent(sample_path)
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "Quote Input"
+    with _excel_app() as app:
+        workbook = app.books.add()
+        try:
+            sheet = workbook.sheets[0]
+            sheet.name = "Quote Input"
 
-    for cell, label in INPUT_LABEL_CELLS.items():
-        sheet[cell] = label
-        sheet[cell].font = Font(bold=True)
+            _write_key_value_block(sheet, INPUT_LABEL_CELLS)
+            _write_key_value_block(
+                sheet,
+                {
+                    METADATA_CELLS["customer_name"]: "Acme Trading",
+                    METADATA_CELLS["customer_address"]: "188 Harbor Road, Shanghai",
+                    METADATA_CELLS["customer_contact"]: "Liu Wei | +86 13800000000 | liu.wei@acme.com",
+                    METADATA_CELLS["quote_number"]: "ACME-2026-001",
+                    METADATA_CELLS["valid_from"]: date.today().isoformat(),
+                    METADATA_CELLS["valid_till"]: (date.today() + timedelta(days=14)).isoformat(),
+                    METADATA_CELLS["remark"]: "Installation and onsite support are included.",
+                    METADATA_CELLS["discount"]: "50",
+                },
+            )
 
-    sheet[METADATA_CELLS["customer_name"]] = "Acme Trading"
-    sheet[METADATA_CELLS["customer_address"]] = "188 Harbor Road, Shanghai"
-    sheet[METADATA_CELLS["customer_contact"]] = "Liu Wei | +86 13800000000 | liu.wei@acme.com"
-    sheet[METADATA_CELLS["quote_number"]] = "ACME-2026-001"
-    sheet[METADATA_CELLS["valid_from"]] = date.today().isoformat()
-    sheet[METADATA_CELLS["valid_till"]] = (date.today() + timedelta(days=14)).isoformat()
-    sheet[METADATA_CELLS["remark"]] = "Installation and onsite support are included."
-    sheet[METADATA_CELLS["discount"]] = "50"
-
-    for column_index, header in enumerate(INPUT_HEADERS, start=1):
-        cell = sheet.cell(row=INPUT_HEADER_ROW, column=column_index)
-        cell.value = header
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="548235")
-
-    sample_rows = [
-        ["Industrial Pump", "5m stainless steel inline pump", "pcs", "2", "1250"],
-        ["Pressure Valve", "High-pressure release valve", "pcs", "6", "180"],
-        ["Control Panel", "Wall-mounted control cabinet", "set", "1", "980"],
-    ]
-    for row_offset, values in enumerate(sample_rows, start=INPUT_DATA_START_ROW):
-        for column_index, value in enumerate(values, start=1):
-            sheet.cell(row=row_offset, column=column_index).value = value
-
-    for col in ("A", "B", "C", "D", "E"):
-        sheet.column_dimensions[col].width = 24
-
-    workbook.save(sample_path)
+            items_frame = pd.DataFrame(
+                [
+                    ["Industrial Pump", "5m stainless steel inline pump", "pcs", "2", "1250"],
+                    ["Pressure Valve", "High-pressure release valve", "pcs", "6", "180"],
+                    ["Control Panel", "Wall-mounted control cabinet", "set", "1", "980"],
+                ],
+                columns=INPUT_HEADERS,
+            )
+            _write_dataframe(sheet, f"A{INPUT_HEADER_ROW}", items_frame, with_header=True)
+            _save_workbook(workbook, sample_path)
+        finally:
+            _close_workbook(workbook)
     return sample_path
 
 
@@ -119,39 +178,37 @@ def create_sample_assets(sample_path: Path, force: bool = False) -> Path:
     return sample_path
 
 
-def _extract_headers(sheet) -> dict[str, int]:
-    header_map: dict[str, int] = {}
-    for column_index in range(1, sheet.max_column + 1):
-        value = sheet.cell(row=INPUT_HEADER_ROW, column=column_index).value
-        if value is None:
-            continue
-        header_map[normalize_header(value)] = column_index
-    return header_map
-
-
 def parse_quote_input(workbook_path: Path, template_name: str = DEFAULT_TEMPLATE) -> QuoteDocument:
     if not workbook_path.exists():
         raise ValidationError(ERR_INPUT_NOT_FOUND.format(path=workbook_path))
+    _require_excel_stack()
 
-    workbook = load_workbook(workbook_path, data_only=True)
-    sheet = workbook.active
+    with _excel_app() as app:
+        workbook = app.books.open(str(workbook_path), read_only=True)
+        try:
+            sheet = workbook.sheets[0]
+            meta_payload = {key: _normalize_scalar(sheet.range(cell).value) for key, cell in METADATA_CELLS.items()}
+            meta_payload["source_name"] = workbook_path.stem
 
-    meta_payload = {key: sheet[cell].value for key, cell in METADATA_CELLS.items()}
-    meta_payload["source_name"] = workbook_path.stem
+            items_frame = _read_table_as_dataframe(sheet)
+        finally:
+            _close_workbook(workbook)
+
     meta = validate_meta(meta_payload)
     discount = parse_optional_decimal(meta_payload.get("discount"), "折扣")
 
-    header_map = _extract_headers(sheet)
+    header_map = {normalize_header(column): column for column in items_frame.columns}
     missing_headers = [header for header in REQUIRED_HEADERS if normalize_header(header) not in header_map]
     if missing_headers:
         raise ValidationError(ERR_MISSING_HEADERS.format(headers="，".join(missing_headers)))
 
-    item_payloads: list[dict[str, str]] = []
-    for row_index in range(INPUT_DATA_START_ROW, sheet.max_row + 1):
-        row_payload = {"_row_number": row_index}
+    item_payloads: list[dict[str, Any]] = []
+    for row_offset, (_, row) in enumerate(items_frame.iterrows(), start=INPUT_DATA_START_ROW):
+        row_payload: dict[str, Any] = {"_row_number": row_offset}
         for header in INPUT_HEADERS:
-            column_index = header_map.get(normalize_header(header))
-            row_payload[header] = sheet.cell(row=row_index, column=column_index).value if column_index else ""
+            source_column = header_map.get(normalize_header(header))
+            value = row.get(source_column, "") if source_column else ""
+            row_payload[header] = _normalize_scalar(value)
         item_payloads.append(row_payload)
 
     items = validate_items(item_payloads)
@@ -163,107 +220,59 @@ def export_quote_to_excel(
     output_dir: Path,
     template_path: Path | None = None,
 ) -> Path:
+    _require_excel_stack()
     output_dir.mkdir(parents=True, exist_ok=True)
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "Quotation"
-    theme = get_template(document.template_name)
+    _ = template_path
 
-    for column, width in {"A": 16, "B": 20, "C": 22, "D": 14, "E": 16, "F": 18}.items():
-        sheet.column_dimensions[column].width = width
-
-    sheet.merge_cells("A1:B4")
-    logo_cell = sheet["A1"]
-    logo_cell.value = document.company.logo_text or document.company.name[:3].upper()
-    logo_cell.fill = PatternFill("solid", fgColor=theme.title_color.replace("#", ""))
-    logo_cell.font = Font(size=28, color="FFFFFF", bold=True)
-    logo_cell.alignment = Alignment(horizontal="center", vertical="center")
-
-    company_start_row = 1
-    for offset, line in enumerate(document.company.lines, start=company_start_row):
-        cell = sheet.cell(row=offset, column=4)
-        cell.value = line
-        cell.alignment = Alignment(horizontal="right")
-
-    sheet["A6"] = "QUOTATION"
-    sheet["A6"].font = Font(size=20, bold=True, color=theme.title_color.replace("#", ""))
-
-    sheet["A8"] = "CUSTOMER"
-    sheet["A8"].font = Font(bold=True, color=theme.info_text.replace("#", ""))
-    sheet["A8"].fill = PatternFill("solid", fgColor=theme.info_background.replace("#", ""))
-    sheet.merge_cells("A8:C8")
-    for row_offset, line in enumerate(document.customer, start=9):
-        sheet.merge_cells(start_row=row_offset, start_column=1, end_row=row_offset, end_column=3)
-        sheet.cell(row=row_offset, column=1).value = line
-        sheet.cell(row=row_offset, column=1).fill = PatternFill("solid", fgColor=theme.info_background.replace("#", ""))
-        sheet.cell(row=row_offset, column=1).font = Font(color=theme.info_text.replace("#", ""))
-
-    info_start_row = 8
-    for index, field in enumerate(document.head, start=info_start_row):
-        sheet.cell(row=index, column=5).value = field.label
-        sheet.cell(row=index, column=5).font = Font(bold=True, color=theme.info_text.replace("#", ""))
-        sheet.cell(row=index, column=5).fill = PatternFill("solid", fgColor=theme.info_background.replace("#", ""))
-        sheet.cell(row=index, column=6).value = field.value
-        sheet.cell(row=index, column=6).font = Font(color=theme.info_text.replace("#", ""))
-        sheet.cell(row=index, column=6).fill = PatternFill("solid", fgColor=theme.info_background.replace("#", ""))
-
-    table_start_row = 14
-    headers = ["Item", "Quantity", "Unit Price", "Amount"]
-    for column_index, header in enumerate(headers, start=1):
-        cell = sheet.cell(row=table_start_row, column=column_index)
-        cell.value = header
-        cell.font = Font(bold=True)
-        cell.border = THIN_BORDER
-
-    current_row = table_start_row + 1
-    for item in document.items:
-        item_cell = sheet.cell(row=current_row, column=1)
-        item_cell.value = item.item_name
-        sheet.cell(row=current_row + 1, column=1).value = item.description
-        sheet.cell(row=current_row + 1, column=1).font = Font(size=10, italic=True, color=theme.muted_text.replace("#", ""))
-        sheet.cell(row=current_row, column=2).value = f"{item.quantity.normalize()} {item.unit}"
-        sheet.cell(row=current_row, column=3).value = format_currency(item.unit_price)
-        sheet.cell(row=current_row, column=4).value = format_currency(item.amount)
-
-        for row_index in (current_row, current_row + 1):
-            for column_index in range(1, 5):
-                sheet.cell(row=row_index, column=column_index).border = THIN_BORDER
-                sheet.cell(row=row_index, column=column_index).alignment = Alignment(vertical="top")
-        current_row += 2
-
-    for total in document.totals:
-        sheet.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=3)
-        sheet.cell(row=current_row, column=1).value = total.label
-        sheet.cell(row=current_row, column=1).alignment = Alignment(horizontal="right")
-        sheet.cell(row=current_row, column=1).fill = PatternFill("solid", fgColor=theme.totals_background.replace("#", ""))
-        sheet.cell(row=current_row, column=4).value = format_currency(total.amount)
-        sheet.cell(row=current_row, column=4).fill = PatternFill("solid", fgColor=theme.totals_background.replace("#", ""))
-        for column_index in range(1, 5):
-            sheet.cell(row=current_row, column=column_index).border = THIN_BORDER
-        current_row += 1
-
-    notes_row = current_row + 2
-    sheet["A" + str(notes_row)] = "Notes"
-    sheet["A" + str(notes_row)].font = Font(bold=True)
-    sheet.merge_cells(start_row=notes_row + 1, start_column=1, end_row=notes_row + 3, end_column=4)
-    notes_cell = sheet.cell(row=notes_row + 1, column=1)
-    notes_cell.value = "\n".join(document.notes)
-    notes_cell.alignment = Alignment(wrap_text=True, vertical="top")
-    notes_cell.fill = PatternFill("solid", fgColor=theme.notes_background.replace("#", ""))
-
-    accept_row = notes_row + 6
-    if document.accept:
-        sheet["A" + str(accept_row)] = "Customer Acceptance"
-        for offset, label in enumerate(("Signature", "Name", "Date"), start=0):
-            cell = sheet.cell(row=accept_row + 1, column=offset + 1)
-            cell.value = label
-            cell.border = THIN_BORDER
-            sheet.cell(row=accept_row + 2, column=offset + 1).border = THIN_BORDER
+    items_frame = pd.DataFrame(
+        [
+            {
+                "Item": item.item_name,
+                "Description": item.description,
+                "Quantity": f"{item.quantity.normalize()} {item.unit}",
+                "Unit Price": format_currency(item.unit_price),
+                "Amount": format_currency(item.amount),
+            }
+            for item in document.items
+        ]
+    )
+    totals_frame = pd.DataFrame([{"Label": total.label, "Amount": format_currency(total.amount)} for total in document.totals])
+    head_frame = pd.DataFrame([{"Field": field.label, "Value": field.value} for field in document.head])
 
     filename = f"{sanitize_filename(document.customer_name)}_{document.template_name}_quotation.xlsx"
     output_path = build_unique_output_path(output_dir, filename)
-    try:
-        workbook.save(output_path)
-    except PermissionError as exc:
-        raise ExportError(ERR_WRITE_OUTPUT.format(path=output_path)) from exc
+
+    with _excel_app() as app:
+        workbook = app.books.add()
+        try:
+            sheet = workbook.sheets[0]
+            sheet.name = "Quotation"
+
+            sheet.range("A1").value = document.company.logo_text or document.company.name[:3].upper()
+            sheet.range("D1").value = [[line] for line in document.company.lines]
+            sheet.range("A6").value = "QUOTATION"
+            sheet.range("A8").value = "CUSTOMER"
+            sheet.range("A9").value = [[line] for line in document.customer]
+            _write_dataframe(sheet, "E8", head_frame, with_header=True)
+            _write_dataframe(sheet, "A14", items_frame, with_header=True)
+
+            totals_start = 15 + len(items_frame)
+            _write_dataframe(sheet, f"D{totals_start}", totals_frame, with_header=True)
+
+            notes_row = totals_start + len(totals_frame) + 3
+            sheet.range(f"A{notes_row}").value = "Notes"
+            sheet.range(f"A{notes_row + 1}").value = "\n".join(document.notes)
+
+            if document.accept:
+                accept_row = notes_row + 5
+                sheet.range(f"A{accept_row}").value = "Customer Acceptance"
+                accept_frame = pd.DataFrame([{"Signature": "", "Name": "", "Date": ""}])
+                _write_dataframe(sheet, f"A{accept_row + 1}", accept_frame, with_header=True)
+
+            try:
+                _save_workbook(workbook, output_path)
+            except PermissionError as exc:
+                raise ExportError(ERR_WRITE_OUTPUT.format(path=output_path)) from exc
+        finally:
+            _close_workbook(workbook)
     return output_path
