@@ -7,6 +7,7 @@ SUCCESS_PDF = "PDF 报价单已生成：{path}"
 SUCCESS_HTML = "HTML 报价单已生成：{path}"
 SUCCESS_DOCX = "DOCX 报价单已生成：{path}"
 SUCCESS_PNG = "PNG 报价单已生成：{path}"
+SUCCESS_INPUT_ANALYSIS = "输入分析完成。"
 
 UI_INPUT_LABEL = "输入 Excel 文件"
 UI_OUTPUT_LABEL = "输出文件夹"

@@ -51,6 +51,12 @@ Refresh sample assets:
 python -m app.main --bootstrap
 ```
 
+Analyze a workbook before generating output:
+
+```powershell
+python -m app.main --input sample_data\sample_quote_input.xlsx --analyze-input
+```
+
 Bootstrap now refreshes these sample files:
 
 - `sample_data\sample_quote_input.xlsx`

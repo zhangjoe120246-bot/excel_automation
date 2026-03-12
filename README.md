@@ -104,6 +104,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m app.main --bootstrap
+python -m app.main --input sample_data\sample_quote_input.xlsx --analyze-input
 python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template simple
 python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template apple --pdf --html --docx --png
 python -m app.main --ui
@@ -127,6 +128,22 @@ The UI supports:
 - Optional HTML export
 - Optional DOCX export
 - Optional PNG export
+
+## Input Analysis
+
+Analyze a workbook before export:
+
+```powershell
+python -m app.main --input sample_data\sample_quote_input.xlsx --analyze-input
+```
+
+The analysis reports:
+
+- workbook classification
+- selected worksheet
+- detected and missing canonical headers
+- populated metadata fields
+- the main acceptance or rejection reason
 
 ## Packaging
 

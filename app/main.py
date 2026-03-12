@@ -6,10 +6,10 @@ import sys
 
 from app.config import AVAILABLE_TEMPLATES, OUTPUT_DIR, SAMPLE_DATA_DIR, SETTINGS
 from app.docx_service import export_quote_to_docx
-from app.excel_service import bootstrap_assets, create_sample_assets, export_quote_to_excel, parse_quote_input
+from app.excel_service import analyze_quote_input, bootstrap_assets, create_sample_assets, export_quote_to_excel, parse_quote_input
 from app.exceptions import QuoteAutomationError
 from app.html_service import export_quote_to_html
-from app.messages import BOOTSTRAP_DONE, ERR_UNEXPECTED, SUCCESS_DOCX, SUCCESS_EXCEL, SUCCESS_HTML, SUCCESS_PDF, SUCCESS_PNG
+from app.messages import BOOTSTRAP_DONE, ERR_UNEXPECTED, SUCCESS_DOCX, SUCCESS_EXCEL, SUCCESS_HTML, SUCCESS_INPUT_ANALYSIS, SUCCESS_PDF, SUCCESS_PNG
 from app.output_utils import build_output_filename
 from app.pdf_service import export_quote_to_pdf
 from app.png_service import export_quote_to_png
@@ -27,6 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--template", choices=AVAILABLE_TEMPLATES, default="simple", help="Quotation template to use.")
     parser.add_argument("--ui", action="store_true", help="Launch the desktop UI.")
     parser.add_argument("--bootstrap", action="store_true", help="Create the default template and sample input.")
+    parser.add_argument("--analyze-input", action="store_true", help="Analyze the input workbook without generating quotation files.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {SETTINGS.version}")
     return parser
 
@@ -45,6 +46,20 @@ def main() -> None:
 
         if args.ui or not args.input:
             run_ui()
+            return
+
+        if args.analyze_input:
+            analysis = analyze_quote_input(args.input)
+            print(SUCCESS_INPUT_ANALYSIS)
+            print(f"Classification: {analysis.classification}")
+            print(f"Sheet: {analysis.sheet_name}")
+            print(f"Score: {analysis.score}")
+            print(f"Header row: {analysis.header_row or 'n/a'}")
+            print(f"Matched headers: {', '.join(analysis.matched_headers) or 'none'}")
+            print(f"Missing headers: {', '.join(analysis.missing_headers) or 'none'}")
+            print(f"Detected headers: {', '.join(analysis.detected_headers) or 'none'}")
+            print(f"Metadata fields: {', '.join(analysis.populated_meta_fields) or 'none'}")
+            print(analysis.message)
             return
 
         document = parse_quote_input(args.input, template_name=args.template)

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
+import re
 import shutil
 from typing import Any, Iterator
 
@@ -16,6 +18,11 @@ try:
     import xlwings as xw
 except ImportError:  # pragma: no cover
     xw = None
+
+try:
+    from openpyxl import load_workbook
+except ImportError:  # pragma: no cover
+    load_workbook = None
 
 from app.config import (
     DEFAULT_TEMPLATE,
@@ -57,6 +64,23 @@ HEADER_SCAN_MAX_ROWS = 30
 HEADER_SCAN_MAX_COLS = 16
 META_SCAN_MAX_ROWS = 15
 META_SCAN_MAX_COLS = 8
+
+
+@dataclass(frozen=True, slots=True)
+class WorkbookAnalysis:
+    classification: str
+    sheet_name: str
+    score: int
+    header_row: int | None
+    detected_headers: list[str]
+    matched_headers: list[str]
+    missing_headers: list[str]
+    populated_meta_fields: list[str]
+    message: str
+
+    @property
+    def is_supported(self) -> bool:
+        return self.classification == "supported_quote_input"
 
 
 def ensure_parent(path: Path) -> None:
@@ -158,6 +182,15 @@ def _read_matrix(sheet: Any, row_count: int, col_count: int) -> list[list[Any]]:
     return _normalize_matrix(sheet.range((1, 1), (row_count, col_count)).value)
 
 
+def _cell_ref_to_indexes(cell_ref: str) -> tuple[int, int]:
+    letters = "".join(character for character in cell_ref if character.isalpha())
+    digits = "".join(character for character in cell_ref if character.isdigit())
+    column_index = 0
+    for character in letters.upper():
+        column_index = column_index * 26 + ord(character) - 64
+    return int(digits), column_index
+
+
 def _read_table_as_dataframe(sheet: Any, header_row: int, start_col: int) -> Any:
     table_values = sheet.range((header_row, start_col)).expand().value
     if not table_values:
@@ -179,18 +212,43 @@ def _read_fixed_meta(sheet: Any) -> dict[str, Any]:
     return {key: _normalize_scalar(sheet.range(cell).value) for key, cell in METADATA_CELLS.items()}
 
 
-def _analyze_sheet(sheet: Any) -> dict[str, Any]:
-    meta_payload = resolve_metadata_labels(_read_matrix(sheet, META_SCAN_MAX_ROWS, META_SCAN_MAX_COLS), fallback=_read_fixed_meta(sheet))
-    header_detection = detect_header_row(_read_matrix(sheet, HEADER_SCAN_MAX_ROWS, HEADER_SCAN_MAX_COLS))
-    score = header_detection.score + detect_sheet_name_bonus(getattr(sheet, "name", ""))
+def _read_fixed_meta_from_matrix(matrix: list[list[Any]]) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    for key, cell_ref in METADATA_CELLS.items():
+        row_index, col_index = _cell_ref_to_indexes(cell_ref)
+        if 0 < row_index <= len(matrix) and 0 < col_index <= len(matrix[row_index - 1]):
+            payload[key] = _normalize_scalar(matrix[row_index - 1][col_index - 1])
+        else:
+            payload[key] = ""
+    return payload
+
+
+def _analyze_sheet_payload(sheet_name: str, matrix: list[list[Any]], fallback_meta: dict[str, Any]) -> dict[str, Any]:
+    meta_payload = resolve_metadata_labels(matrix[:META_SCAN_MAX_ROWS], fallback=fallback_meta)
+    header_detection = detect_header_row(matrix[:HEADER_SCAN_MAX_ROWS])
+    score = header_detection.score + detect_sheet_name_bonus(sheet_name)
     populated_meta = sum(1 for value in meta_payload.values() if _normalize_scalar(value))
     return {
-        "sheet": sheet,
-        "sheet_name": getattr(sheet, "name", "Sheet1"),
+        "sheet_name": sheet_name,
         "meta_payload": meta_payload,
         "header_detection": header_detection,
         "score": score + populated_meta,
     }
+
+
+def _analyze_sheet(sheet: Any) -> dict[str, Any]:
+    matrix = _read_matrix(sheet, HEADER_SCAN_MAX_ROWS, HEADER_SCAN_MAX_COLS)
+    analysis = _analyze_sheet_payload(getattr(sheet, "name", "Sheet1"), matrix, _read_fixed_meta(sheet))
+    analysis["sheet"] = sheet
+    return analysis
+
+
+def _analyze_sheet_openpyxl(sheet: Any) -> dict[str, Any]:
+    matrix = [
+        [sheet.cell(row=row_index, column=column_index).value for column_index in range(1, HEADER_SCAN_MAX_COLS + 1)]
+        for row_index in range(1, HEADER_SCAN_MAX_ROWS + 1)
+    ]
+    return _analyze_sheet_payload(sheet.title, matrix, _read_fixed_meta_from_matrix(matrix))
 
 
 def _build_missing_headers_error(sheet_name: str, header_detection: Any) -> None:
@@ -226,6 +284,61 @@ def _build_missing_headers_error(sheet_name: str, header_detection: Any) -> None
     )
 
 
+def _build_workbook_analysis(sheet_analysis: dict[str, Any]) -> WorkbookAnalysis:
+    header_detection = sheet_analysis["header_detection"]
+    detected_headers = [header for header in header_detection.detected_headers if header]
+    matched_headers = list(header_detection.matches)
+    missing_headers = list(header_detection.missing_required_headers)
+    populated_meta_fields = [
+        key for key, value in sheet_analysis["meta_payload"].items() if key != "source_name" and _normalize_scalar(value)
+    ]
+    sheet_name = sheet_analysis["sheet_name"]
+
+    if header_detection.is_supported:
+        message = (
+            f"工作表“{sheet_name}”可作为报价输入表。"
+            f" 已识别表头：{'、'.join(detected_headers) or '无'}。"
+        )
+        classification = "supported_quote_input"
+    elif looks_like_product_import_template(header_detection.header_values):
+        message = ERR_PRODUCT_IMPORT_LAYOUT.format(
+            sheet_name=sheet_name,
+            detected_headers="、".join(detected_headers) or "无",
+        )
+        classification = "product_import_template"
+    elif looks_like_output_template(header_detection.header_values):
+        message = ERR_OUTPUT_TEMPLATE_LAYOUT.format(
+            sheet_name=sheet_name,
+            detected_headers="、".join(detected_headers) or "无",
+        )
+        classification = "output_template"
+    elif header_detection.row_number is None:
+        message = ERR_WORKBOOK_LAYOUT.format(
+            examples=build_missing_header_details(["Item", "Description", "Quantity", "Unit Price"])
+        )
+        classification = "unsupported_layout"
+    else:
+        message = ERR_SHEET_MISSING_HEADERS.format(
+            sheet_name=sheet_name,
+            row_number=header_detection.row_number,
+            headers=build_missing_header_details(missing_headers),
+            detected_headers="、".join(detected_headers) or "无",
+        )
+        classification = "unsupported_layout"
+
+    return WorkbookAnalysis(
+        classification=classification,
+        sheet_name=sheet_name,
+        score=sheet_analysis["score"],
+        header_row=header_detection.row_number,
+        detected_headers=detected_headers,
+        matched_headers=matched_headers,
+        missing_headers=missing_headers,
+        populated_meta_fields=populated_meta_fields,
+        message=message,
+    )
+
+
 def _select_input_sheet(workbook: Any) -> dict[str, Any]:
     analyses = [_analyze_sheet(sheet) for sheet in workbook.sheets]
     analyses.sort(key=lambda item: item["score"], reverse=True)
@@ -234,6 +347,32 @@ def _select_input_sheet(workbook: Any) -> dict[str, Any]:
     if not header_detection.is_supported:
         _build_missing_headers_error(best_match["sheet_name"], header_detection)
     return best_match
+
+
+def analyze_quote_input(workbook_path: Path) -> WorkbookAnalysis:
+    if not workbook_path.exists():
+        raise ValidationError(ERR_INPUT_NOT_FOUND.format(path=workbook_path))
+
+    analyses: list[dict[str, Any]]
+    if has_excel_runtime():
+        _require_excel_stack()
+        with _excel_app() as app:
+            workbook = app.books.open(str(workbook_path), read_only=True)
+            try:
+                analyses = [_analyze_sheet(sheet) for sheet in workbook.sheets]
+            finally:
+                _close_workbook(workbook)
+    else:
+        if load_workbook is None:
+            raise ExportError("Input analysis requires a local Excel runtime or the openpyxl package.")
+        workbook = load_workbook(workbook_path, read_only=True, data_only=True)
+        try:
+            analyses = [_analyze_sheet_openpyxl(sheet) for sheet in workbook.worksheets]
+        finally:
+            workbook.close()
+
+    analyses.sort(key=lambda item: item["score"], reverse=True)
+    return _build_workbook_analysis(analyses[0])
 
 
 def _sample_items_frame() -> Any:

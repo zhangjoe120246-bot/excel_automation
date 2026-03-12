@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from contextlib import ExitStack
 from contextlib import nullcontext
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from app.excel_service import parse_quote_input
+from app.excel_service import analyze_quote_input, parse_quote_input
 from app.exceptions import ValidationError
 
 
@@ -143,13 +144,28 @@ class FakePandasModule:
 
 
 class RealWorkbookParsingTests(unittest.TestCase):
-    def _parse_with_workbook(self, workbook: FakeWorkbook):
+    def _patch_excel_stack(self, workbook: FakeWorkbook):
         fake_app = FakeExcelApp(workbook)
-        with patch("app.excel_service._require_excel_stack"), patch(
-            "app.excel_service._excel_app",
-            return_value=nullcontext(fake_app),
-        ), patch("app.excel_service.pd", new=FakePandasModule()), patch("pathlib.Path.exists", return_value=True):
+        stack = ExitStack()
+        stack.enter_context(patch("app.excel_service._require_excel_stack"))
+        stack.enter_context(patch("app.excel_service.has_excel_runtime", return_value=True))
+        stack.enter_context(
+            patch(
+                "app.excel_service._excel_app",
+                return_value=nullcontext(fake_app),
+            )
+        )
+        stack.enter_context(patch("app.excel_service.pd", new=FakePandasModule()))
+        stack.enter_context(patch("pathlib.Path.exists", return_value=True))
+        return stack
+
+    def _parse_with_workbook(self, workbook: FakeWorkbook):
+        with self._patch_excel_stack(workbook):
             return parse_quote_input(Path("customer_layout.xlsx"), template_name="apple")
+
+    def _analyze_with_workbook(self, workbook: FakeWorkbook):
+        with self._patch_excel_stack(workbook):
+            return analyze_quote_input(Path("customer_layout.xlsx"))
 
     def test_parse_quote_input_selects_alias_layout_sheet(self) -> None:
         workbook = FakeWorkbook(
@@ -181,6 +197,11 @@ class RealWorkbookParsingTests(unittest.TestCase):
         self.assertEqual(document.head[0].value, "ACME-2026-ALIAS")
         self.assertEqual(document.template_name, "apple")
         self.assertEqual(len(document.items), 1)
+
+        analysis = self._analyze_with_workbook(workbook)
+        self.assertTrue(analysis.is_supported)
+        self.assertEqual(analysis.classification, "supported_quote_input")
+        self.assertIn("Item", analysis.matched_headers)
 
     def test_parse_quote_input_supports_chinese_headers_and_currency_strings(self) -> None:
         workbook = FakeWorkbook(
@@ -286,6 +307,10 @@ class RealWorkbookParsingTests(unittest.TestCase):
         self.assertIn("商品/库存导入模板", message)
         self.assertIn("Category", message)
         self.assertIn("SKU", message)
+
+        analysis = self._analyze_with_workbook(workbook)
+        self.assertEqual(analysis.classification, "product_import_template")
+        self.assertIn("Category", analysis.detected_headers)
 
 
 if __name__ == "__main__":
