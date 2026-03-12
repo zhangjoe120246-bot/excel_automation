@@ -30,7 +30,21 @@ from app.messages import (
 from app.output_utils import build_output_filename
 from app.pdf_service import export_quote_to_pdf
 from app.png_service import export_quote_to_png
-from app.template_registry import list_templates
+from app.template_registry import get_template, list_templates
+
+
+TEMPLATE_COPY = {
+    "simple": {
+        "headline": "Editorial Balance",
+        "summary": "大面积留白与规整分区，适合多数正式企业报价。",
+        "chips": ("Clean grid", "Neutral tone", "Client-ready"),
+    },
+    "apple": {
+        "headline": "Bold Showcase",
+        "summary": "更强的品牌红和更明显的对比，适合销售推进与演示场景。",
+        "chips": ("Brand-first", "High contrast", "Pitch mode"),
+    },
+}
 
 
 class QuoteAutomationApp:
@@ -38,8 +52,20 @@ class QuoteAutomationApp:
         bootstrap_assets()
         self.root = tk.Tk()
         self.root.title(APP_TITLE)
-        self.root.geometry("780x400")
-        self.input_path = tk.StringVar(value=str(create_sample_assets(SAMPLE_DATA_DIR / "sample_quote_input.xlsx")))
+        self.root.geometry("1040x760")
+        self.root.minsize(980, 700)
+
+        self.base_bg = "#EEE5DB"
+        self.shell_bg = "#F6F0E8"
+        self.card_bg = "#FCF8F3"
+        self.card_edge = "#D8C8B8"
+        self.deep_ink = "#1F1713"
+        self.muted_ink = "#6B5C54"
+        self.hero_bg = "#1B232C"
+        self.hero_edge = "#4A5966"
+
+        sample_path = create_sample_assets(SAMPLE_DATA_DIR / "sample_quote_input.xlsx")
+        self.input_path = tk.StringVar(value=str(sample_path))
         self.output_dir = tk.StringVar(value=str(OUTPUT_DIR))
         self.template_name = tk.StringVar(value="simple")
         self.export_pdf = tk.BooleanVar(value=True)
@@ -47,42 +73,466 @@ class QuoteAutomationApp:
         self.export_docx = tk.BooleanVar(value=False)
         self.export_png = tk.BooleanVar(value=False)
         self.status_text = tk.StringVar(value=READY_TEXT)
+        self.template_meta = {template.name: template for template in list_templates()}
+
+        self.template_badge_label: tk.Label | None = None
+        self.template_title_label: tk.Label | None = None
+        self.template_summary_label: tk.Label | None = None
+        self.template_preview_panel: tk.Frame | None = None
+        self.template_swatch: tk.Frame | None = None
+        self.template_chip_labels: list[tk.Label] = []
+        self.export_summary_label: tk.Label | None = None
+        self.path_summary_label: tk.Label | None = None
+        self.output_summary_label: tk.Label | None = None
+        self.status_banner: tk.Label | None = None
+        self.generate_button: tk.Button | None = None
+        self.hero_metric_label: tk.Label | None = None
+        self.hero_caption_label: tk.Label | None = None
+
         self._build()
 
     def _build(self) -> None:
-        frame = ttk.Frame(self.root, padding=16)
-        frame.pack(fill="both", expand=True)
+        self._configure_styles()
+        self.root.configure(bg=self.base_bg)
 
-        ttk.Label(frame, text=UI_INPUT_LABEL).grid(row=0, column=0, sticky="w")
-        ttk.Entry(frame, textvariable=self.input_path, width=60).grid(row=1, column=0, sticky="ew", padx=(0, 8))
-        ttk.Button(frame, text=UI_BROWSE, command=self._pick_input).grid(row=1, column=1, sticky="ew")
+        shell = tk.Frame(self.root, bg=self.shell_bg, padx=26, pady=24)
+        shell.pack(fill="both", expand=True)
+        shell.grid_columnconfigure(0, weight=7)
+        shell.grid_columnconfigure(1, weight=5)
+        shell.grid_rowconfigure(1, weight=1)
 
-        ttk.Label(frame, text=UI_OUTPUT_LABEL).grid(row=2, column=0, sticky="w", pady=(16, 0))
-        ttk.Entry(frame, textvariable=self.output_dir, width=60).grid(row=3, column=0, sticky="ew", padx=(0, 8))
-        ttk.Button(frame, text=UI_BROWSE, command=self._pick_output).grid(row=3, column=1, sticky="ew")
+        self._build_hero(shell).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 22))
 
-        ttk.Label(frame, text=UI_TEMPLATE_LABEL).grid(row=4, column=0, sticky="w", pady=(16, 0))
+        left_column = tk.Frame(shell, bg=self.shell_bg)
+        left_column.grid(row=1, column=0, sticky="nsew", padx=(0, 14))
+        left_column.grid_rowconfigure(0, weight=1)
+        left_column.grid_columnconfigure(0, weight=1)
+
+        right_column = tk.Frame(shell, bg=self.shell_bg)
+        right_column.grid(row=1, column=1, sticky="nsew")
+        right_column.grid_rowconfigure(0, weight=1)
+        right_column.grid_columnconfigure(0, weight=1)
+
+        source_card, source_body = self._create_card(
+            left_column,
+            eyebrow="Workspace",
+            title="Input & Output",
+            description="从 Excel 读取一次报价数据，再统一导出到目标文件夹。",
+        )
+        source_card.grid(row=0, column=0, sticky="nsew")
+        self._build_source_card(source_body)
+
+        helper_card, helper_body = self._create_card(
+            left_column,
+            eyebrow="Guide",
+            title="Quotr Input Contract",
+            description="入口界面先说明规则，再让使用者开始生成。",
+        )
+        helper_card.grid(row=1, column=0, sticky="ew", pady=(14, 0))
+        self._build_helper_card(helper_body)
+
+        template_card, template_body = self._create_card(
+            right_column,
+            eyebrow="Theme",
+            title="Template Direction",
+            description="让模板选择成为主流程的一部分，而不是隐藏参数。",
+        )
+        template_card.grid(row=0, column=0, sticky="nsew")
+        self._build_template_card(template_body)
+
+        action_card, action_body = self._create_card(
+            right_column,
+            eyebrow="Output",
+            title="Generate Quote",
+            description="主操作区单独抬高，保持明确的视觉终点。",
+        )
+        action_card.grid(row=1, column=0, sticky="ew", pady=(14, 0))
+        self._build_action_card(action_body)
+
+        for variable in (self.template_name, self.input_path, self.output_dir):
+            variable.trace_add("write", self._refresh_visual_state)
+        for variable in (self.export_pdf, self.export_html, self.export_docx, self.export_png):
+            variable.trace_add("write", self._refresh_visual_state)
+
+        self._refresh_visual_state()
+
+    def _configure_styles(self) -> None:
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure(
+            "Template.TCombobox",
+            padding=8,
+            arrowsize=16,
+            fieldbackground="#FFFDFB",
+            background="#FFFDFB",
+            foreground=self.deep_ink,
+            bordercolor=self.card_edge,
+            lightcolor=self.card_edge,
+            darkcolor=self.card_edge,
+        )
+        style.map(
+            "Template.TCombobox",
+            fieldbackground=[("readonly", "#FFFDFB")],
+            selectbackground=[("readonly", "#FFFDFB")],
+            selectforeground=[("readonly", self.deep_ink)],
+        )
+
+    def _build_hero(self, parent: tk.Misc) -> tk.Frame:
+        hero = tk.Frame(
+            parent,
+            bg=self.hero_bg,
+            highlightthickness=1,
+            highlightbackground=self.hero_edge,
+            padx=28,
+            pady=26,
+        )
+        hero.grid_columnconfigure(0, weight=3)
+        hero.grid_columnconfigure(1, weight=2)
+
+        left = tk.Frame(hero, bg=self.hero_bg)
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 18))
+
+        tk.Label(
+            left,
+            text="QUOTATION STUDIO",
+            bg=self.hero_bg,
+            fg="#E7A28D",
+            font=("Segoe UI Semibold", 10),
+        ).pack(anchor="w")
+        tk.Label(
+            left,
+            text="Push the UI closer to quotr.",
+            bg=self.hero_bg,
+            fg="#FFF9F2",
+            font=("Georgia", 27, "bold"),
+        ).pack(anchor="w", pady=(10, 8))
+        tk.Label(
+            left,
+            text="让桌面入口先表达品牌化报价流程，再承接 Excel 输入与多模板、多格式导出。",
+            bg=self.hero_bg,
+            fg="#D0D8DF",
+            font=("Segoe UI", 11),
+            wraplength=520,
+            justify="left",
+        ).pack(anchor="w")
+
+        badge_row = tk.Frame(left, bg=self.hero_bg)
+        badge_row.pack(anchor="w", pady=(18, 0))
+        for text, background, foreground in (
+            ("Excel Intake", "#2A3540", "#F5E8D7"),
+            ("Multi-template", "#F0D3C7", "#281A16"),
+            ("PDF / HTML / DOCX / PNG", "#24313D", "#D8E1EA"),
+        ):
+            tk.Label(
+                badge_row,
+                text=text,
+                bg=background,
+                fg=foreground,
+                font=("Segoe UI Semibold", 9),
+                padx=10,
+                pady=5,
+            ).pack(side="left", padx=(0, 8))
+
+        right = tk.Frame(hero, bg="#F6EFE8", highlightthickness=1, highlightbackground="#D7C6B7", padx=18, pady=18)
+        right.grid(row=0, column=1, sticky="nsew")
+        tk.Label(
+            right,
+            text="ACTIVE TEMPLATE",
+            bg="#F6EFE8",
+            fg=self.muted_ink,
+            font=("Segoe UI Semibold", 9),
+        ).pack(anchor="w")
+        self.hero_metric_label = tk.Label(
+            right,
+            text="Simple",
+            bg="#F6EFE8",
+            fg=self.deep_ink,
+            font=("Georgia", 23, "bold"),
+        )
+        self.hero_metric_label.pack(anchor="w", pady=(10, 6))
+        self.hero_caption_label = tk.Label(
+            right,
+            text="3 formats active",
+            bg="#F6EFE8",
+            fg=self.muted_ink,
+            font=("Segoe UI", 10),
+        )
+        self.hero_caption_label.pack(anchor="w")
+        tk.Label(
+            right,
+            text="模板色彩、导出组合和主按钮强调色会同步联动。",
+            bg="#F6EFE8",
+            fg=self.deep_ink,
+            font=("Segoe UI", 10),
+            wraplength=280,
+            justify="left",
+        ).pack(anchor="w", pady=(16, 0))
+        return hero
+
+    def _create_card(self, parent: tk.Misc, *, eyebrow: str, title: str, description: str) -> tuple[tk.Frame, tk.Frame]:
+        card = tk.Frame(
+            parent,
+            bg=self.card_bg,
+            highlightthickness=1,
+            highlightbackground=self.card_edge,
+            padx=22,
+            pady=20,
+        )
+        tk.Label(card, text=eyebrow.upper(), bg=self.card_bg, fg="#A36C55", font=("Segoe UI Semibold", 9)).pack(anchor="w")
+        tk.Label(card, text=title, bg=self.card_bg, fg=self.deep_ink, font=("Georgia", 18, "bold")).pack(
+            anchor="w",
+            pady=(8, 4),
+        )
+        tk.Label(
+            card,
+            text=description,
+            bg=self.card_bg,
+            fg=self.muted_ink,
+            font=("Segoe UI", 10),
+            wraplength=460,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 18))
+        body = tk.Frame(card, bg=self.card_bg)
+        body.pack(fill="both", expand=True)
+        return card, body
+
+    def _build_source_card(self, card: tk.Frame) -> None:
+        card.grid_columnconfigure(0, weight=1)
+
+        self._build_path_field(card, 0, UI_INPUT_LABEL, self.input_path, self._pick_input)
+        self.path_summary_label = tk.Label(
+            card,
+            text="",
+            bg=self.card_bg,
+            fg=self.muted_ink,
+            font=("Segoe UI", 9),
+            justify="left",
+        )
+        self.path_summary_label.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+
+        self._build_path_field(card, 3, UI_OUTPUT_LABEL, self.output_dir, self._pick_output, top_pad=18)
+        self.output_summary_label = tk.Label(
+            card,
+            text="",
+            bg=self.card_bg,
+            fg=self.muted_ink,
+            font=("Segoe UI", 9),
+            justify="left",
+        )
+        self.output_summary_label.grid(row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
+
+    def _build_path_field(
+        self,
+        card: tk.Frame,
+        row: int,
+        label_text: str,
+        variable: tk.StringVar,
+        command: object,
+        *,
+        top_pad: int = 0,
+    ) -> None:
+        tk.Label(card, text=label_text, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).grid(
+            row=row,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=(top_pad, 0),
+        )
+        entry = tk.Entry(
+            card,
+            textvariable=variable,
+            font=("Segoe UI", 10),
+            bd=0,
+            highlightthickness=1,
+            highlightbackground=self.card_edge,
+            highlightcolor="#B33B4C",
+            bg="#FFFDFB",
+            fg=self.deep_ink,
+            insertbackground=self.deep_ink,
+        )
+        entry.grid(row=row + 1, column=0, sticky="ew", pady=(8, 0), padx=(0, 10), ipady=10)
+        button = tk.Button(
+            card,
+            text=UI_BROWSE,
+            command=command,
+            font=("Segoe UI Semibold", 10),
+            bg="#F0E5DA",
+            fg=self.deep_ink,
+            activebackground="#E6D6C9",
+            activeforeground=self.deep_ink,
+            relief="flat",
+            bd=0,
+            padx=18,
+            pady=10,
+            cursor="hand2",
+        )
+        button.grid(row=row + 1, column=1, sticky="ew", pady=(8, 0))
+        card.grid_columnconfigure(0, weight=1)
+
+    def _build_helper_card(self, card: tk.Frame) -> None:
+        helper_lines = [line for line in HELPER_TEXT.splitlines() if line]
+        for line in helper_lines:
+            if line.startswith("Quotr"):
+                tk.Label(card, text=line, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).pack(
+                    anchor="w"
+                )
+                continue
+            tk.Label(
+                card,
+                text=line,
+                bg=self.card_bg,
+                fg=self.muted_ink,
+                font=("Segoe UI", 10),
+                justify="left",
+            ).pack(anchor="w", pady=(6, 0))
+
+    def _build_template_card(self, card: tk.Frame) -> None:
+        tk.Label(card, text=UI_TEMPLATE_LABEL, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).pack(
+            anchor="w"
+        )
         template_box = ttk.Combobox(
-            frame,
+            card,
             state="readonly",
             textvariable=self.template_name,
             values=[template.name for template in list_templates()],
+            style="Template.TCombobox",
+            font=("Segoe UI", 10),
         )
-        template_box.grid(row=5, column=0, sticky="w")
+        template_box.pack(fill="x", pady=(8, 18))
 
-        options_frame = ttk.Frame(frame)
-        options_frame.grid(row=6, column=0, columnspan=2, sticky="w", pady=(16, 0))
-        ttk.Checkbutton(options_frame, text=UI_EXPORT_PDF, variable=self.export_pdf).pack(side="left", padx=(0, 12))
-        ttk.Checkbutton(options_frame, text=UI_EXPORT_HTML, variable=self.export_html).pack(side="left", padx=(0, 12))
-        ttk.Checkbutton(options_frame, text=UI_EXPORT_DOCX, variable=self.export_docx).pack(side="left", padx=(0, 12))
-        ttk.Checkbutton(options_frame, text=UI_EXPORT_PNG, variable=self.export_png).pack(side="left")
+        preview = tk.Frame(card, bg="#F8EFE8", highlightthickness=1, highlightbackground="#E4D5C8", padx=16, pady=16)
+        preview.pack(fill="x")
+        self.template_preview_panel = preview
+        self.template_swatch = tk.Frame(preview, bg="#AD132F", height=6)
+        self.template_swatch.pack(fill="x", pady=(0, 14))
+        self.template_badge_label = tk.Label(
+            preview,
+            text="SIMPLE",
+            bg="#F8EFE8",
+            fg="#8A3A3F",
+            font=("Segoe UI Semibold", 9),
+        )
+        self.template_badge_label.pack(anchor="w")
+        self.template_title_label = tk.Label(
+            preview,
+            text="Editorial Balance",
+            bg="#F8EFE8",
+            fg=self.deep_ink,
+            font=("Georgia", 18, "bold"),
+        )
+        self.template_title_label.pack(anchor="w", pady=(8, 6))
+        self.template_summary_label = tk.Label(
+            preview,
+            text="",
+            bg="#F8EFE8",
+            fg=self.muted_ink,
+            font=("Segoe UI", 10),
+            wraplength=320,
+            justify="left",
+        )
+        self.template_summary_label.pack(anchor="w")
 
-        ttk.Button(frame, text=UI_GENERATE, command=self._generate_quote).grid(row=7, column=0, sticky="w", pady=(20, 0))
-        ttk.Label(frame, textvariable=self.status_text, foreground="#1F4E78").grid(row=8, column=0, columnspan=2, sticky="w", pady=(20, 0))
-        ttk.Label(frame, text=UI_VERSION_LABEL.format(version=SETTINGS.version)).grid(row=9, column=0, sticky="w", pady=(8, 0))
-        ttk.Label(frame, text=HELPER_TEXT, justify="left").grid(row=10, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        chip_row = tk.Frame(preview, bg="#F8EFE8")
+        chip_row.pack(anchor="w", pady=(14, 0))
+        for _ in range(3):
+            chip = tk.Label(
+                chip_row,
+                text="",
+                bg="#F1DDD6",
+                fg=self.deep_ink,
+                font=("Segoe UI Semibold", 9),
+                padx=10,
+                pady=5,
+            )
+            chip.pack(side="left", padx=(0, 8))
+            self.template_chip_labels.append(chip)
 
-        frame.columnconfigure(0, weight=1)
+        options_card = tk.Frame(card, bg="#FFF9F3", highlightthickness=1, highlightbackground="#E6D7CA", padx=16, pady=14)
+        options_card.pack(fill="x", pady=(18, 0))
+        tk.Label(
+            options_card,
+            text="EXPORT FORMATS",
+            bg="#FFF9F3",
+            fg=self.muted_ink,
+            font=("Segoe UI Semibold", 9),
+        ).pack(anchor="w")
+        toggles = tk.Frame(options_card, bg="#FFF9F3")
+        toggles.pack(anchor="w", pady=(10, 8))
+        self._build_checkbutton(toggles, UI_EXPORT_PDF, self.export_pdf).pack(side="left", padx=(0, 16))
+        self._build_checkbutton(toggles, UI_EXPORT_HTML, self.export_html).pack(side="left", padx=(0, 16))
+        self._build_checkbutton(toggles, UI_EXPORT_DOCX, self.export_docx).pack(side="left", padx=(0, 16))
+        self._build_checkbutton(toggles, UI_EXPORT_PNG, self.export_png).pack(side="left")
+        self.export_summary_label = tk.Label(
+            options_card,
+            text="",
+            bg="#FFF9F3",
+            fg=self.deep_ink,
+            font=("Segoe UI", 10),
+            justify="left",
+        )
+        self.export_summary_label.pack(anchor="w")
+
+    def _build_action_card(self, card: tk.Frame) -> None:
+        self.status_banner = tk.Label(
+            card,
+            textvariable=self.status_text,
+            bg="#F6EBE5",
+            fg="#8E2F3B",
+            font=("Segoe UI Semibold", 10),
+            wraplength=340,
+            justify="left",
+            padx=12,
+            pady=10,
+        )
+        self.status_banner.pack(fill="x")
+
+        self.generate_button = tk.Button(
+            card,
+            text=UI_GENERATE,
+            command=self._generate_quote,
+            font=("Segoe UI Semibold", 12),
+            relief="flat",
+            bd=0,
+            padx=18,
+            pady=14,
+            cursor="hand2",
+        )
+        self.generate_button.pack(fill="x", pady=(16, 14))
+
+        tk.Label(
+            card,
+            text=UI_VERSION_LABEL.format(version=SETTINGS.version),
+            bg=self.card_bg,
+            fg=self.muted_ink,
+            font=("Segoe UI", 9),
+        ).pack(anchor="w")
+        tk.Label(
+            card,
+            text="报价文档会复用同一份数据模型，并按模板导出到 Excel、PDF、HTML、DOCX、PNG。",
+            bg=self.card_bg,
+            fg=self.deep_ink,
+            font=("Segoe UI", 10),
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w", pady=(10, 0))
+
+    def _build_checkbutton(self, parent: tk.Misc, text: str, variable: tk.BooleanVar) -> tk.Checkbutton:
+        return tk.Checkbutton(
+            parent,
+            text=text,
+            variable=variable,
+            bg="#FFF9F3",
+            fg=self.deep_ink,
+            activebackground="#FFF9F3",
+            activeforeground=self.deep_ink,
+            selectcolor="#FFF9F3",
+            font=("Segoe UI", 10),
+            highlightthickness=0,
+            bd=0,
+        )
 
     def _pick_input(self) -> None:
         file_path = filedialog.askopenfilename(filetypes=[("Excel Files", "*.xlsx")])
@@ -93,6 +543,75 @@ class QuoteAutomationApp:
         directory = filedialog.askdirectory()
         if directory:
             self.output_dir.set(directory)
+
+    def _refresh_visual_state(self, *_args: object) -> None:
+        template = self.template_meta.get(self.template_name.get(), get_template("simple"))
+        copy = TEMPLATE_COPY.get(self.template_name.get(), TEMPLATE_COPY["simple"])
+        accent = template.title_color
+        accent_soft = self._mix_color(accent, "#FFFFFF", 0.82)
+        accent_deep = self._mix_color(accent, "#000000", 0.18)
+        preview_bg = self._normalize_panel_background(template.info_background)
+        preview_fg = self._best_text_color(preview_bg)
+
+        combobox_style = ttk.Style(self.root)
+        combobox_style.configure(
+            "Template.TCombobox",
+            bordercolor=accent_soft,
+            lightcolor=accent_soft,
+            darkcolor=accent_soft,
+        )
+
+        if self.template_swatch is not None:
+            self.template_swatch.configure(bg=accent)
+        if self.template_preview_panel is not None:
+            self.template_preview_panel.configure(bg=preview_bg, highlightbackground=accent_soft)
+        if self.template_badge_label is not None:
+            self.template_badge_label.configure(text=template.display_name.upper(), bg=preview_bg, fg=accent_deep)
+        if self.template_title_label is not None:
+            self.template_title_label.configure(text=copy["headline"], bg=preview_bg, fg=preview_fg)
+        if self.template_summary_label is not None:
+            self.template_summary_label.configure(text=copy["summary"], bg=preview_bg, fg=self._mix_color(preview_fg, preview_bg, 0.32))
+        for chip, text in zip(self.template_chip_labels, copy["chips"], strict=True):
+            chip.configure(text=text, bg=accent_soft, fg=accent_deep)
+
+        enabled_labels = ["Excel"]
+        if self.export_pdf.get():
+            enabled_labels.append("PDF")
+        if self.export_html.get():
+            enabled_labels.append("HTML")
+        if self.export_docx.get():
+            enabled_labels.append("DOCX")
+        if self.export_png.get():
+            enabled_labels.append("PNG")
+        output_text = f"{len(enabled_labels)} formats active: {' / '.join(enabled_labels)}"
+        if self.export_summary_label is not None:
+            self.export_summary_label.configure(text=output_text)
+
+        input_path = Path(self.input_path.get()) if self.input_path.get() else None
+        input_name = input_path.name if input_path else "未选择输入文件"
+        input_hint = "样例文件已预置，可直接替换为正式报价输入。" if input_path and input_path.exists() else "当前路径不存在，生成前需要修正。"
+        if self.path_summary_label is not None:
+            self.path_summary_label.configure(text=f"Current source: {input_name}\n{input_hint}")
+
+        output_path = Path(self.output_dir.get()) if self.output_dir.get() else None
+        output_name = str(output_path) if output_path else "未设置输出目录"
+        if self.output_summary_label is not None:
+            self.output_summary_label.configure(text=f"Output folder: {output_name}")
+
+        if self.hero_metric_label is not None:
+            self.hero_metric_label.configure(text=template.display_name, fg=accent)
+        if self.hero_caption_label is not None:
+            self.hero_caption_label.configure(text=output_text)
+
+        if self.generate_button is not None:
+            self.generate_button.configure(
+                bg=accent,
+                fg="#FFF9F2",
+                activebackground=accent_deep,
+                activeforeground="#FFF9F2",
+            )
+        if self.status_banner is not None:
+            self.status_banner.configure(bg=accent_soft, fg=accent_deep)
 
     def _generate_quote(self) -> None:
         try:
@@ -116,6 +635,27 @@ class QuoteAutomationApp:
         except Exception as exc:  # pragma: no cover
             self.status_text.set(str(exc))
             messagebox.showerror(UI_UNEXPECTED_TITLE, str(exc))
+
+    def _normalize_panel_background(self, color: str) -> str:
+        if color.lower() in {"#ffffff", "#fff"}:
+            return "#F8EFE8"
+        return color
+
+    def _best_text_color(self, background: str) -> str:
+        red = int(background[1:3], 16)
+        green = int(background[3:5], 16)
+        blue = int(background[5:7], 16)
+        luminance = (red * 299 + green * 587 + blue * 114) / 1000
+        return "#1F1713" if luminance > 150 else "#FFF9F2"
+
+    def _mix_color(self, left: str, right: str, ratio: float) -> str:
+        left_rgb = [int(left[index : index + 2], 16) for index in (1, 3, 5)]
+        right_rgb = [int(right[index : index + 2], 16) for index in (1, 3, 5)]
+        mixed = [
+            round(left_value * (1 - ratio) + right_value * ratio)
+            for left_value, right_value in zip(left_rgb, right_rgb, strict=True)
+        ]
+        return "#" + "".join(f"{value:02X}" for value in mixed)
 
     def run(self) -> None:
         self.root.mainloop()
