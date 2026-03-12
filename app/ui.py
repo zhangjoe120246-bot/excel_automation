@@ -149,7 +149,7 @@ class QuoteAutomationApp:
 
         self._build_header(shell).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 16))
 
-        left_column = tk.Frame(shell, bg=self.shell_bg, width=360)
+        left_column = tk.Frame(shell, bg=self.shell_bg, width=320)
         left_column.grid(row=1, column=0, sticky="new", padx=(0, 14))
         left_column.grid_propagate(False)
 
@@ -174,15 +174,6 @@ class QuoteAutomationApp:
         action_card.pack(fill="x", anchor="n", pady=(14, 0))
         self._build_action_card(action_body)
 
-        insight_card, insight_body = self._create_card(
-            right_column,
-            eyebrow="WORKSPACE STATUS",
-            title="输入分析与导出结果",
-            description="只保留当前文件状态、兼容范围和最近结果。",
-        )
-        insight_card.pack(fill="x", anchor="n", pady=(0, 14))
-        self._build_insight_card(insight_body)
-
         template_card, template_body = self._create_card(
             right_column,
             eyebrow="QUOTR TEMPLATE STAGE",
@@ -191,6 +182,15 @@ class QuoteAutomationApp:
         )
         template_card.pack(fill="x", anchor="n")
         self._build_template_card(template_body)
+
+        insight_card, insight_body = self._create_card(
+            right_column,
+            eyebrow="WORKSPACE STATUS",
+            title="输入分析与导出结果",
+            description="保留当前文件状态、兼容范围和最近结果。",
+        )
+        insight_card.pack(fill="x", anchor="n", pady=(14, 0))
+        self._build_insight_card(insight_body)
 
         for variable in (self.template_name, self.input_path, self.output_dir):
             variable.trace_add("write", self._refresh_visual_state)
@@ -517,11 +517,11 @@ class QuoteAutomationApp:
         template_box.bind("<<ComboboxSelected>>", self._on_template_selected)
         self.template_combobox = template_box
 
-        preview = tk.Frame(card, bg="#F3ECE4", highlightthickness=1, highlightbackground="#E4D5C8", padx=20, pady=20, height=520)
+        preview = tk.Frame(card, bg="#F3ECE4", highlightthickness=1, highlightbackground="#E4D5C8", padx=16, pady=16, height=430)
         preview.pack(fill="x")
         preview.pack_propagate(False)
         self.template_preview_panel = preview
-        sheet = tk.Frame(preview, bg="#FFFDFB", highlightthickness=1, highlightbackground="#DCCFC0", padx=24, pady=22)
+        sheet = tk.Frame(preview, bg="#FFFDFB", highlightthickness=1, highlightbackground="#DCCFC0", padx=18, pady=16)
         sheet.pack(fill="both", expand=True)
         self.template_preview_sheet = sheet
 
@@ -532,9 +532,9 @@ class QuoteAutomationApp:
             text="QB",
             bg="#AD132F",
             fg="#FFF9F2",
-            font=("Georgia", 18, "bold"),
-            padx=12,
-            pady=8,
+            font=("Georgia", 15, "bold"),
+            padx=10,
+            pady=6,
         )
         self.preview_brand_label.pack(side="left")
         company_copy = tk.Frame(company_row, bg="#FFFDFB")
@@ -544,7 +544,7 @@ class QuoteAutomationApp:
             text="Code Boxx",
             bg="#FFFDFB",
             fg=self.deep_ink,
-            font=("Georgia", 16, "bold"),
+            font=("Georgia", 14, "bold"),
         )
         self.preview_company_name_label.pack(anchor="e")
         self.preview_company_meta_label = tk.Label(
@@ -552,7 +552,7 @@ class QuoteAutomationApp:
             text="Street Address, City, State, Zip\nPhone xxx-xxx-xxx | doge@code-boxx.com",
             bg="#FFFDFB",
             fg=self.muted_ink,
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 8),
             justify="right",
         )
         self.preview_company_meta_label.pack(anchor="e", pady=(4, 0))
@@ -562,11 +562,11 @@ class QuoteAutomationApp:
             text="QUOTATION",
             bg="#FFFDFB",
             fg="#AD132F",
-            font=("Georgia", 28, "bold"),
+            font=("Georgia", 22, "bold"),
         )
-        self.preview_quote_title_label.pack(anchor="w", pady=(18, 12))
+        self.preview_quote_title_label.pack(anchor="w", pady=(12, 8))
 
-        info_panel = tk.Frame(sheet, bg="#F3E8E3", highlightthickness=1, highlightbackground="#E0D2C7", padx=16, pady=14)
+        info_panel = tk.Frame(sheet, bg="#F3E8E3", highlightthickness=1, highlightbackground="#E0D2C7", padx=12, pady=10)
         info_panel.pack(fill="x")
         self.preview_info_panel = info_panel
         customer_block = tk.Frame(info_panel, bg="#F3E8E3")
@@ -576,7 +576,7 @@ class QuoteAutomationApp:
             text="CUSTOMER",
             bg="#F3E8E3",
             fg=self.deep_ink,
-            font=("Segoe UI Semibold", 9),
+            font=("Segoe UI Semibold", 8),
         )
         self.preview_customer_title_label.pack(anchor="w")
         self.preview_customer_value_label = tk.Label(
@@ -584,7 +584,7 @@ class QuoteAutomationApp:
             text="Customer Name\nStreet Address\nCity, State, Zip\nTel, Email",
             bg="#F3E8E3",
             fg=self.deep_ink,
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 8),
             justify="left",
         )
         self.preview_customer_value_label.pack(anchor="w", pady=(6, 0))
@@ -595,26 +595,26 @@ class QuoteAutomationApp:
             text="QUOTATION #  CB-123-456\nValid From  2011-11-11\nValid Till  2011-12-12",
             bg="#F3E8E3",
             fg=self.deep_ink,
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 8),
             justify="left",
         )
         self.preview_head_value_label.pack(anchor="e")
 
         table = tk.Frame(sheet, bg="#FFFDFB")
-        table.pack(fill="x", pady=(18, 0))
+        table.pack(fill="x", pady=(12, 0))
         header_row = tk.Frame(table, bg="#FFFDFB")
         header_row.pack(fill="x")
-        for label_text, width in (("Item", 28), ("Quantity", 10), ("Unit Price", 12), ("Amount", 12)):
+        for label_text, width in (("Item", 28), ("Quantity", 9), ("Unit Price", 11), ("Amount", 11)):
             label = tk.Label(
                 header_row,
                 text=label_text,
                 bg="#FFFDFB",
                 fg=self.deep_ink,
-                font=("Segoe UI Semibold", 10),
+                font=("Segoe UI Semibold", 9),
                 anchor="w",
                 width=width,
                 padx=8,
-                pady=8,
+                pady=6,
             )
             label.pack(side="left", fill="x", expand=label_text == "Item")
             self.preview_item_header_labels.append(label)
@@ -622,7 +622,6 @@ class QuoteAutomationApp:
         sample_rows = (
             ("Rubber Hose", "5m long rubber hose", "3", "$5.50", "$16.50"),
             ("Rubber Duck", "Good bathtub companion", "8", "$4.20", "$33.60"),
-            ("Rubber Stamp", "For approval use", "3", "$12.30", "$36.90"),
         )
         for item, desc, qty, price, amount in sample_rows:
             row = tk.Frame(table, bg="#FFFDFB")
@@ -634,10 +633,10 @@ class QuoteAutomationApp:
                 text=item,
                 bg="#FFFDFB",
                 fg=self.deep_ink,
-                font=("Segoe UI", 10),
+                font=("Segoe UI", 9),
                 anchor="w",
                 padx=8,
-                pady=4,
+                pady=2,
             )
             item_label.pack(anchor="w")
             desc_label = tk.Label(
@@ -645,31 +644,31 @@ class QuoteAutomationApp:
                 text=desc,
                 bg="#FFFDFB",
                 fg=self.muted_ink,
-                font=("Segoe UI", 8),
+                font=("Segoe UI", 7),
                 anchor="w",
                 padx=8,
             )
-            desc_label.pack(anchor="w", pady=(0, 4))
-            qty_label = tk.Label(row, text=qty, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI", 10), width=10, anchor="w", padx=8)
+            desc_label.pack(anchor="w", pady=(0, 2))
+            qty_label = tk.Label(row, text=qty, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI", 9), width=9, anchor="w", padx=8)
             qty_label.pack(side="left")
-            price_label = tk.Label(row, text=price, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI", 10), width=12, anchor="w", padx=8)
+            price_label = tk.Label(row, text=price, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI", 9), width=11, anchor="w", padx=8)
             price_label.pack(side="left")
-            amount_label = tk.Label(row, text=amount, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI Semibold", 10), width=12, anchor="w", padx=8)
+            amount_label = tk.Label(row, text=amount, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI Semibold", 9), width=11, anchor="w", padx=8)
             amount_label.pack(side="left")
             self.preview_item_rows.append((item_label, desc_label, qty_label, price_label, amount_label))
 
         totals_row = tk.Frame(sheet, bg="#FFFDFB")
-        totals_row.pack(fill="x", pady=(16, 0))
+        totals_row.pack(fill="x", pady=(10, 0))
         spacer = tk.Frame(totals_row, bg="#FFFDFB")
         spacer.pack(side="left", fill="x", expand=True)
-        totals_box = tk.Frame(totals_row, bg="#FAFAFA", highlightthickness=1, highlightbackground="#DDD0C3", padx=12, pady=10)
+        totals_box = tk.Frame(totals_row, bg="#FAFAFA", highlightthickness=1, highlightbackground="#DDD0C3", padx=10, pady=8)
         totals_box.pack(side="right")
         self.preview_total_name_label = tk.Label(
             totals_box,
             text="GRAND TOTAL",
             bg="#FAFAFA",
             fg=self.deep_ink,
-            font=("Segoe UI Semibold", 10),
+            font=("Segoe UI Semibold", 9),
         )
         self.preview_total_name_label.pack(side="left")
         self.preview_total_value_label = tk.Label(
@@ -677,8 +676,8 @@ class QuoteAutomationApp:
             text="$118.80",
             bg="#FAFAFA",
             fg=self.deep_ink,
-            font=("Segoe UI Semibold", 10),
-            padx=12,
+            font=("Segoe UI Semibold", 9),
+            padx=10,
         )
         self.preview_total_value_label.pack(side="left")
 
@@ -687,21 +686,21 @@ class QuoteAutomationApp:
             text="This quotation is not an invoice and it is non-contractual.\nYour terms and conditions here.",
             bg="#EFEFEF",
             fg=self.deep_ink,
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 8),
             justify="left",
-            padx=12,
-            pady=10,
+            padx=10,
+            pady=8,
         )
-        self.preview_notes_label.pack(fill="x", pady=(18, 0))
+        self.preview_notes_label.pack(fill="x", pady=(12, 0))
 
         self.preview_accept_label = tk.Label(
             sheet,
             text="Customer Acceptance   |   Signature   |   Name   |   Date",
             bg="#FFFDFB",
             fg=self.muted_ink,
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 8),
             justify="left",
-            pady=14,
+            pady=10,
         )
         self.preview_accept_label.pack(fill="x")
 
