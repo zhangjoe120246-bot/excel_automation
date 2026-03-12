@@ -140,36 +140,36 @@ class QuoteAutomationApp:
 
         source_card, source_body = self._create_card(
             left_column,
-            eyebrow="工作区",
-            title="输入与输出",
-            description="选择输入 Excel 与输出目录，建议先分析输入，再生成报价文件。",
+            eyebrow="QUOTATION INTAKE",
+            title="输入与校验",
+            description="先选输入 Excel 和输出目录，再决定是否生成报价文件。",
         )
         source_card.pack(fill="x", anchor="n")
         self._build_source_card(source_body)
 
         helper_card, helper_body = self._create_card(
             shell,
-            eyebrow="说明",
-            title="输入规则",
-            description="当前版本支持固定布局、英文别名布局与中文布局三类输入方式。",
+            eyebrow="INPUT CONTRACT",
+            title="输入规则与兼容说明",
+            description="当前支持固定布局、英文别名布局和中文布局三类报价输入表。",
         )
         helper_card.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(14, 0))
         self._build_helper_card(helper_body)
 
         action_card, action_body = self._create_card(
             right_column,
-            eyebrow="操作",
-            title="生成报价单",
-            description="先确认输入是否可用，再一键导出到目标文件夹。",
+            eyebrow="OUTPUT STUDIO",
+            title="导出与生成",
+            description="输出组合和主操作集中在这里，优先保证首屏可点可用。",
         )
         action_card.pack(fill="x", anchor="n")
         self._build_action_card(action_body)
 
         template_card, template_body = self._create_card(
             right_column,
-            eyebrow="模板",
-            title="报价样式",
-            description="模板会影响颜色、信息区风格和导出文档的整体观感。",
+            eyebrow="TEMPLATE",
+            title="模板与预览",
+            description="模板只负责视觉风格和版式，不抢占主操作区域。",
         )
         template_card.pack(fill="x", anchor="n", pady=(14, 0))
         self._build_template_card(template_body)
@@ -223,21 +223,21 @@ class QuoteAutomationApp:
 
         tk.Label(
             left,
-            text="报价单工作台",
+            text="QUOTATION STUDIO",
             bg=self.hero_bg,
             fg="#E7A28D",
             font=("Segoe UI Semibold", 10),
         ).pack(anchor="w")
         tk.Label(
             left,
-            text="面向交付的报价单生成工具",
+            text="Quotr 风格的本地报价工作台",
             bg=self.hero_bg,
             fg="#FFF9F2",
             font=("Georgia", 22, "bold"),
         ).pack(anchor="w", pady=(8, 6))
         tk.Label(
             left,
-            text="从输入校验、模板选择到多格式导出，把报价流程收敛为一条清晰、可复用的本地工作流。",
+            text="把输入校验、模板选择和多格式导出收进同一工作面，优先保证模板感和输出链路。",
             bg=self.hero_bg,
             fg="#D0D8DF",
             font=("Segoe UI", 10),
@@ -349,6 +349,24 @@ class QuoteAutomationApp:
             wraplength=420,
         )
         self.output_summary_label.pack(anchor="w", fill="x", pady=(6, 0))
+
+        intake_hint = tk.Frame(card, bg="#FFF9F3", highlightthickness=1, highlightbackground="#E6D7CA", padx=14, pady=12)
+        intake_hint.pack(fill="x", pady=(16, 0))
+        tk.Label(
+            intake_hint,
+            text="建议流程",
+            bg="#FFF9F3",
+            fg=self.muted_ink,
+            font=("Segoe UI Semibold", 9),
+        ).pack(anchor="w")
+        tk.Label(
+            intake_hint,
+            text="1. 先检查输入文件\n2. 再确认模板\n3. 最后一次性导出到目标目录",
+            bg="#FFF9F3",
+            fg=self.deep_ink,
+            font=("Segoe UI", 10),
+            justify="left",
+        ).pack(anchor="w", pady=(8, 0))
 
     def _build_path_field(
         self,
@@ -475,32 +493,6 @@ class QuoteAutomationApp:
             chip.pack(side="left", padx=(0, 8))
             self.template_chip_labels.append(chip)
 
-        options_card = tk.Frame(card, bg="#FFF9F3", highlightthickness=1, highlightbackground="#E6D7CA", padx=16, pady=14)
-        options_card.pack(fill="x", pady=(18, 0))
-        tk.Label(
-            options_card,
-            text="导出格式",
-            bg="#FFF9F3",
-            fg=self.muted_ink,
-            font=("Segoe UI Semibold", 9),
-        ).pack(anchor="w")
-        toggles = tk.Frame(options_card, bg="#FFF9F3")
-        toggles.pack(anchor="w", pady=(10, 8))
-        self._build_checkbutton(toggles, UI_EXPORT_PDF, self.export_pdf).pack(side="left", padx=(0, 16))
-        self._build_checkbutton(toggles, UI_EXPORT_HTML, self.export_html).pack(side="left", padx=(0, 16))
-        self._build_checkbutton(toggles, UI_EXPORT_DOCX, self.export_docx).pack(side="left", padx=(0, 16))
-        self._build_checkbutton(toggles, UI_EXPORT_PNG, self.export_png).pack(side="left")
-        self.export_summary_label = tk.Label(
-            options_card,
-            text="",
-            bg="#FFF9F3",
-            fg=self.deep_ink,
-            font=("Segoe UI", 10),
-            justify="left",
-            wraplength=340,
-        )
-        self.export_summary_label.pack(anchor="w")
-
     def _build_action_card(self, card: tk.Frame) -> None:
         self.status_banner = tk.Label(
             card,
@@ -515,6 +507,8 @@ class QuoteAutomationApp:
             pady=10,
         )
         self.status_banner.pack(fill="x")
+
+        self._build_export_options(card, panel_bg="#FFF9F3", border_color="#E6D7CA", top_pad=14)
 
         self.analyze_button = tk.Button(
             card,
@@ -555,7 +549,7 @@ class QuoteAutomationApp:
         ).pack(anchor="w")
         tk.Label(
             card,
-            text="报价文档会复用同一份数据模型，并按模板导出到 Excel、PDF、HTML、DOCX、PNG。",
+            text="同一份报价数据会复用到 Excel、PDF、HTML、DOCX、PNG 输出，界面结构参考 Quotr 的模板与导出分层。",
             bg=self.card_bg,
             fg=self.deep_ink,
             font=("Segoe UI", 10),
@@ -563,16 +557,50 @@ class QuoteAutomationApp:
             justify="left",
         ).pack(anchor="w", pady=(10, 0))
 
-    def _build_checkbutton(self, parent: tk.Misc, text: str, variable: tk.BooleanVar) -> tk.Checkbutton:
+    def _build_export_options(self, parent: tk.Frame, *, panel_bg: str, border_color: str, top_pad: int = 0) -> None:
+        options_card = tk.Frame(parent, bg=panel_bg, highlightthickness=1, highlightbackground=border_color, padx=16, pady=14)
+        options_card.pack(fill="x", pady=(top_pad, 0))
+        tk.Label(
+            options_card,
+            text="导出格式",
+            bg=panel_bg,
+            fg=self.muted_ink,
+            font=("Segoe UI Semibold", 9),
+        ).pack(anchor="w")
+        toggles = tk.Frame(options_card, bg=panel_bg)
+        toggles.pack(anchor="w", pady=(10, 8))
+        self._build_checkbutton(toggles, UI_EXPORT_PDF, self.export_pdf, background=panel_bg).pack(side="left", padx=(0, 16))
+        self._build_checkbutton(toggles, UI_EXPORT_HTML, self.export_html, background=panel_bg).pack(side="left", padx=(0, 16))
+        self._build_checkbutton(toggles, UI_EXPORT_DOCX, self.export_docx, background=panel_bg).pack(side="left", padx=(0, 16))
+        self._build_checkbutton(toggles, UI_EXPORT_PNG, self.export_png, background=panel_bg).pack(side="left")
+        self.export_summary_label = tk.Label(
+            options_card,
+            text="",
+            bg=panel_bg,
+            fg=self.deep_ink,
+            font=("Segoe UI", 10),
+            justify="left",
+            wraplength=340,
+        )
+        self.export_summary_label.pack(anchor="w")
+
+    def _build_checkbutton(
+        self,
+        parent: tk.Misc,
+        text: str,
+        variable: tk.BooleanVar,
+        *,
+        background: str = "#FFF9F3",
+    ) -> tk.Checkbutton:
         return tk.Checkbutton(
             parent,
             text=text,
             variable=variable,
-            bg="#FFF9F3",
+            bg=background,
             fg=self.deep_ink,
-            activebackground="#FFF9F3",
+            activebackground=background,
             activeforeground=self.deep_ink,
-            selectcolor="#FFF9F3",
+            selectcolor=background,
             font=("Segoe UI", 10),
             highlightthickness=0,
             bd=0,
