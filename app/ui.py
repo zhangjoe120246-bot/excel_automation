@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from app.config import OUTPUT_DIR, SAMPLE_DATA_DIR, SETTINGS
+from app.docx_service import export_quote_to_docx
 from app.excel_service import bootstrap_assets, create_sample_assets, export_quote_to_excel, parse_quote_input
 from app.exceptions import QuoteAutomationError
 from app.html_service import export_quote_to_html
@@ -14,8 +15,10 @@ from app.messages import (
     READY_TEXT,
     UI_BROWSE,
     UI_ERROR_TITLE,
+    UI_EXPORT_DOCX,
     UI_EXPORT_HTML,
     UI_EXPORT_PDF,
+    UI_EXPORT_PNG,
     UI_GENERATE,
     UI_INPUT_LABEL,
     UI_OUTPUT_LABEL,
@@ -24,7 +27,9 @@ from app.messages import (
     UI_UNEXPECTED_TITLE,
     UI_VERSION_LABEL,
 )
+from app.output_utils import build_output_filename
 from app.pdf_service import export_quote_to_pdf
+from app.png_service import export_quote_to_png
 from app.template_registry import list_templates
 
 
@@ -33,12 +38,14 @@ class QuoteAutomationApp:
         bootstrap_assets()
         self.root = tk.Tk()
         self.root.title(APP_TITLE)
-        self.root.geometry("700x380")
+        self.root.geometry("780x400")
         self.input_path = tk.StringVar(value=str(create_sample_assets(SAMPLE_DATA_DIR / "sample_quote_input.xlsx")))
         self.output_dir = tk.StringVar(value=str(OUTPUT_DIR))
         self.template_name = tk.StringVar(value="simple")
         self.export_pdf = tk.BooleanVar(value=True)
         self.export_html = tk.BooleanVar(value=True)
+        self.export_docx = tk.BooleanVar(value=False)
+        self.export_png = tk.BooleanVar(value=False)
         self.status_text = tk.StringVar(value=READY_TEXT)
         self._build()
 
@@ -66,7 +73,9 @@ class QuoteAutomationApp:
         options_frame = ttk.Frame(frame)
         options_frame.grid(row=6, column=0, columnspan=2, sticky="w", pady=(16, 0))
         ttk.Checkbutton(options_frame, text=UI_EXPORT_PDF, variable=self.export_pdf).pack(side="left", padx=(0, 12))
-        ttk.Checkbutton(options_frame, text=UI_EXPORT_HTML, variable=self.export_html).pack(side="left")
+        ttk.Checkbutton(options_frame, text=UI_EXPORT_HTML, variable=self.export_html).pack(side="left", padx=(0, 12))
+        ttk.Checkbutton(options_frame, text=UI_EXPORT_DOCX, variable=self.export_docx).pack(side="left", padx=(0, 12))
+        ttk.Checkbutton(options_frame, text=UI_EXPORT_PNG, variable=self.export_png).pack(side="left")
 
         ttk.Button(frame, text=UI_GENERATE, command=self._generate_quote).grid(row=7, column=0, sticky="w", pady=(20, 0))
         ttk.Label(frame, textvariable=self.status_text, foreground="#1F4E78").grid(row=8, column=0, columnspan=2, sticky="w", pady=(20, 0))
@@ -91,10 +100,14 @@ class QuoteAutomationApp:
             base_output_dir = Path(self.output_dir.get())
             generated_paths = [str(export_quote_to_excel(document, base_output_dir))]
             if self.export_pdf.get():
-                pdf_name = f"{document.customer_name}_{document.template_name}_quotation.pdf".replace(" ", "_")
+                pdf_name = build_output_filename(document.customer_name, document.template_name, "pdf")
                 generated_paths.append(str(export_quote_to_pdf(document, base_output_dir / pdf_name)))
             if self.export_html.get():
                 generated_paths.append(str(export_quote_to_html(document, base_output_dir)))
+            if self.export_docx.get():
+                generated_paths.append(str(export_quote_to_docx(document, base_output_dir)))
+            if self.export_png.get():
+                generated_paths.append(str(export_quote_to_png(document, base_output_dir)))
             self.status_text.set("已生成文件：" + " | ".join(generated_paths))
             messagebox.showinfo(UI_SUCCESS_TITLE, "报价单生成成功。\n" + "\n".join(generated_paths))
         except QuoteAutomationError as exc:

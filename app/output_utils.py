@@ -11,6 +11,11 @@ def sanitize_filename(value: str) -> str:
     return cleaned.replace(" ", "_") or "customer"
 
 
+def build_output_filename(customer_name: str, template_name: str, extension: str) -> str:
+    normalized_extension = extension.lstrip(".")
+    return f"{sanitize_filename(customer_name)}_{template_name}_quotation.{normalized_extension}"
+
+
 def build_unique_output_path(output_dir: Path, filename: str) -> Path:
     candidate = output_dir / filename
     if not candidate.exists():

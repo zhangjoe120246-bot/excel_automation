@@ -22,7 +22,7 @@ from app.config import (
 from app.exceptions import ExportError, ValidationError
 from app.messages import ERR_INPUT_NOT_FOUND, ERR_MISSING_HEADERS, ERR_WRITE_OUTPUT
 from app.models import QuoteDocument
-from app.output_utils import build_unique_output_path, sanitize_filename
+from app.output_utils import build_output_filename, build_unique_output_path
 from app.quote_service import build_quote_document, format_currency
 from app.template_registry import get_template
 from app.validators import normalize_header, parse_optional_decimal, validate_items, validate_meta
@@ -260,7 +260,7 @@ def export_quote_to_excel(
             cell.border = THIN_BORDER
             sheet.cell(row=accept_row + 2, column=offset + 1).border = THIN_BORDER
 
-    filename = f"{sanitize_filename(document.customer_name)}_{document.template_name}_quotation.xlsx"
+    filename = build_output_filename(document.customer_name, document.template_name, "xlsx")
     output_path = build_unique_output_path(output_dir, filename)
     try:
         workbook.save(output_path)

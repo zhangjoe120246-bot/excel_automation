@@ -4,7 +4,7 @@
 
 This tool converts one standardized Excel input file into a Quotr-style quotation document and exports it to multiple formats.
 
-Current version: `1.1.0`
+Current version: `1.2.0`
 
 ## Before Running
 
@@ -54,10 +54,10 @@ Generate Excel output:
 python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template simple
 ```
 
-Generate Excel, PDF, and HTML output:
+Generate Excel, PDF, HTML, DOCX, and PNG output:
 
 ```powershell
-python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template apple --pdf --html
+python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template apple --pdf --html --docx --png
 ```
 
 ## Desktop UI
@@ -73,6 +73,8 @@ python -m app.main --ui
 - Excel output file name: `{customer_name}_{template}_quotation.xlsx`
 - PDF output file name: `{customer_name}_{template}_quotation.pdf`
 - HTML output file name: `{customer_name}_{template}_quotation.html`
+- DOCX output file name: `{customer_name}_{template}_quotation.docx`
+- PNG output file name: `{customer_name}_{template}_quotation.png`
 - Files are saved into the selected output folder
 - If a file with the same name already exists, the tool creates a new file with a numeric suffix
 

@@ -1,15 +1,22 @@
 from pathlib import Path
 import shutil
 import unittest
+from zipfile import ZipFile
 from unittest.mock import patch
+import importlib.util
 
 from openpyxl import load_workbook
 
+from app.docx_service import export_quote_to_docx
 from app.excel_service import create_quote_template, create_sample_input, export_quote_to_excel, parse_quote_input
 from app.exceptions import ExportError, ValidationError
 from app.html_service import export_quote_to_html, render_quote_html
 from app.pdf_service import export_quote_to_pdf
+from app.png_service import export_quote_to_png
 from app.template_registry import get_template, list_templates
+
+
+PDF_AVAILABLE = importlib.util.find_spec("reportlab") is not None
 
 
 class ExcelServiceTests(unittest.TestCase):
@@ -33,15 +40,23 @@ class ExcelServiceTests(unittest.TestCase):
 
         document = parse_quote_input(self.input_path, template_name="apple")
         excel_path = export_quote_to_excel(document, self.output_dir, self.template_path)
-        pdf_path = export_quote_to_pdf(document, self.output_dir / "sample_quote.pdf")
         html_path = export_quote_to_html(document, self.output_dir)
+        docx_path = export_quote_to_docx(document, self.output_dir)
+        png_path = export_quote_to_png(document, self.output_dir)
 
         self.assertTrue(excel_path.exists())
-        self.assertTrue(pdf_path.exists())
         self.assertTrue(html_path.exists())
+        self.assertTrue(docx_path.exists())
+        self.assertTrue(png_path.exists())
         self.assertEqual(document.customer_name, "Acme Trading")
         self.assertEqual(len(document.items), 3)
         self.assertEqual(document.template_name, "apple")
+        if PDF_AVAILABLE:
+            pdf_path = export_quote_to_pdf(document, self.output_dir / "sample_quote.pdf")
+            self.assertTrue(pdf_path.exists())
+        else:
+            with self.assertRaises(ExportError):
+                export_quote_to_pdf(document, self.output_dir / "sample_quote.pdf")
 
     def test_parse_quote_input_rejects_missing_required_headers(self) -> None:
         self._create_default_assets()
@@ -114,6 +129,31 @@ class ExcelServiceTests(unittest.TestCase):
         self.assertIn("QUOTATION", html)
         self.assertIn("CUSTOMER", html)
         self.assertIn("Customer Acceptance", html)
+
+    def test_export_quote_to_docx_creates_openxml_package(self) -> None:
+        self._create_default_assets()
+        document = parse_quote_input(self.input_path, template_name="simple")
+
+        docx_path = export_quote_to_docx(document, self.output_dir)
+
+        self.assertTrue(docx_path.exists())
+        with ZipFile(docx_path) as package:
+            names = set(package.namelist())
+            document_xml = package.read("word/document.xml").decode("utf-8")
+        self.assertIn("[Content_Types].xml", names)
+        self.assertIn("word/document.xml", names)
+        self.assertIn("QUOTATION", document_xml)
+        self.assertIn("Acme Trading", document_xml)
+
+    def test_export_quote_to_png_writes_png_signature(self) -> None:
+        self._create_default_assets()
+        document = parse_quote_input(self.input_path, template_name="simple")
+
+        png_path = export_quote_to_png(document, self.output_dir)
+
+        self.assertTrue(png_path.exists())
+        self.assertGreater(png_path.stat().st_size, 1024)
+        self.assertEqual(png_path.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
     def test_template_registry_exposes_simple_and_apple(self) -> None:
         template_names = [template.name for template in list_templates()]
