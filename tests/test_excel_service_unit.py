@@ -5,6 +5,14 @@ from unittest.mock import patch
 
 from app import excel_service
 from app.exceptions import ExportError
+from app.models import QuoteMeta, QuoteItem
+from app.quote_service import build_quote_document
+
+try:
+    from openpyxl import Workbook, load_workbook
+except ImportError:  # pragma: no cover
+    Workbook = None
+    load_workbook = None
 
 
 class ExcelServiceUnitTests(unittest.TestCase):
@@ -84,6 +92,84 @@ class ExcelServiceUnitTests(unittest.TestCase):
         with patch("app.excel_service._probe_excel_runtime_error", return_value="runtime unavailable"):
             with self.assertRaisesRegex(ExportError, "runtime unavailable"):
                 excel_service.ensure_excel_runtime()
+
+    @unittest.skipIf(Workbook is None or load_workbook is None, "openpyxl is required for fallback workbook tests")
+    def test_parse_quote_input_falls_back_to_openpyxl_without_excel_runtime(self) -> None:
+        workbook_path = self.work_dir / "bilingual_quote.xlsx"
+        workbook = Workbook()
+        quote_sheet = workbook.active
+        quote_sheet.title = "报价单样表"
+        quote_sheet["A5"] = "客户名称"
+        quote_sheet["B5"] = "上海星河贸易有限公司"
+        quote_sheet["A6"] = "客户地址"
+        quote_sheet["B6"] = "上海市浦东新区张江路 188 号"
+        quote_sheet["A7"] = "联系方式"
+        quote_sheet["B7"] = "王经理 / 138-0000-1234"
+        quote_sheet["E5"] = "报价单号"
+        quote_sheet["F5"] = "Q-20260312-001"
+        quote_sheet["E6"] = "生效日期"
+        quote_sheet["F6"] = "2026-03-12"
+        quote_sheet["E7"] = "截止日期"
+        quote_sheet["F7"] = "2026-03-27"
+        quote_sheet["A12"] = "序号"
+        quote_sheet["B12"] = "品名 / Item"
+        quote_sheet["C12"] = "规格描述 / Description"
+        quote_sheet["D12"] = "数量 / Quantity"
+        quote_sheet["E12"] = "单位 / Unit"
+        quote_sheet["F12"] = "单价 / Unit Price"
+        quote_sheet["G12"] = "金额 / Amount"
+        quote_sheet["B13"] = "Rubber Hose"
+        quote_sheet["C13"] = "5m long rubber hose"
+        quote_sheet["D13"] = "3"
+        quote_sheet["E13"] = "pcs"
+        quote_sheet["F13"] = "5.50"
+        quote_sheet["G13"] = "16.50"
+
+        instructions = workbook.create_sheet("字段说明")
+        instructions["A1"] = "分组"
+        instructions["B1"] = "字段"
+        instructions["C1"] = "说明 / 示例"
+        instructions["A2"] = "商品表格"
+        instructions["B2"] = "品名 / Item"
+        instructions["C2"] = "商品名称"
+        workbook.save(workbook_path)
+        workbook.close()
+
+        with patch("app.excel_service.has_excel_runtime", return_value=False):
+            document = excel_service.parse_quote_input(workbook_path)
+
+        self.assertEqual(document.customer_name, "上海星河贸易有限公司")
+        self.assertEqual(document.head[0].value, "Q-20260312-001")
+        self.assertEqual(len(document.items), 1)
+        self.assertEqual(document.items[0].item_name, "Rubber Hose")
+
+    @unittest.skipIf(Workbook is None or load_workbook is None, "openpyxl is required for fallback workbook tests")
+    def test_export_quote_to_excel_falls_back_to_openpyxl_without_excel_runtime(self) -> None:
+        items = [QuoteItem("Pump", "Industrial pump", "pcs", excel_service.parse_optional_decimal("2", "数量"), excel_service.parse_optional_decimal("100", "单价"))]
+        meta = QuoteMeta(
+            customer_name="Acme Trading",
+            customer_address="188 Harbor Road",
+            customer_contact="Liu Wei",
+            quote_number="ACME-001",
+            valid_from=None,
+            valid_till=None,
+            remark="Fallback export",
+            source_name="sample",
+        )
+        document = build_quote_document(meta, items, excel_service.parse_optional_decimal("10", "折扣"), template_name="simple")
+
+        with patch("app.excel_service.has_excel_runtime", return_value=False):
+            output_path = excel_service.export_quote_to_excel(document, self.work_dir)
+
+        self.assertTrue(output_path.exists())
+        workbook = load_workbook(output_path, data_only=True)
+        try:
+            sheet = workbook["Quotation"]
+            self.assertEqual(sheet["A6"].value, "QUOTATION")
+            self.assertEqual(sheet["A8"].value, "CUSTOMER")
+            self.assertEqual(sheet["A15"].value, "Pump")
+        finally:
+            workbook.close()
 
 
 if __name__ == "__main__":

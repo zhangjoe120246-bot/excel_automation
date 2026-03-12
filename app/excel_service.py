@@ -21,8 +21,12 @@ except ImportError:  # pragma: no cover
 
 try:
     from openpyxl import load_workbook
+    from openpyxl import Workbook as OpenpyxlWorkbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 except ImportError:  # pragma: no cover
     load_workbook = None
+    OpenpyxlWorkbook = None
+    Alignment = Border = Font = PatternFill = Side = None
 
 from app.config import (
     DEFAULT_TEMPLATE,
@@ -57,7 +61,7 @@ from app.messages import (
 from app.models import QuoteDocument
 from app.output_utils import build_output_filename, build_unique_output_path
 from app.quote_service import build_quote_document, format_currency
-from app.validators import parse_optional_decimal, validate_items, validate_meta
+from app.validators import normalize_text, parse_optional_decimal, validate_items, validate_meta
 
 
 HEADER_SCAN_MAX_ROWS = 30
@@ -200,6 +204,35 @@ def _read_table_as_dataframe(sheet: Any, header_row: int, start_col: int) -> Any
 
     headers = [_normalize_scalar(header) for header in table_values[0]]
     data_rows = table_values[1:]
+    frame = pd.DataFrame(data_rows, columns=headers)
+    return frame.where(frame.notna(), "")
+
+
+def _read_sheet_matrix_openpyxl(sheet: Any) -> list[list[Any]]:
+    return [list(row) for row in sheet.iter_rows(values_only=True)]
+
+
+def _read_table_as_dataframe_from_matrix(matrix: list[list[Any]], header_row: int, start_col: int) -> Any:
+    if pd is None:
+        raise ExportError("Excel parsing requires pandas.")
+    if header_row <= 0 or header_row > len(matrix):
+        return pd.DataFrame(columns=INPUT_HEADERS)
+
+    relevant_rows = [row[start_col - 1 :] for row in matrix[header_row - 1 :]]
+    trimmed_rows: list[list[Any]] = []
+    for row in relevant_rows:
+        normalized = [_normalize_scalar(value) for value in row]
+        if not any(normalize_text(value) for value in normalized):
+            if trimmed_rows:
+                break
+            continue
+        trimmed_rows.append(normalized)
+
+    if not trimmed_rows:
+        return pd.DataFrame(columns=INPUT_HEADERS)
+
+    headers = trimmed_rows[0]
+    data_rows = trimmed_rows[1:]
     frame = pd.DataFrame(data_rows, columns=headers)
     return frame.where(frame.notna(), "")
 
@@ -555,20 +588,40 @@ def create_sample_assets(sample_path: Path, force: bool = False) -> Path:
 def parse_quote_input(workbook_path: Path, template_name: str = DEFAULT_TEMPLATE) -> QuoteDocument:
     if not workbook_path.exists():
         raise ValidationError(ERR_INPUT_NOT_FOUND.format(path=workbook_path))
-    _require_excel_stack()
+    if pd is None:
+        raise ExportError("Excel parsing requires pandas.")
 
-    with _excel_app() as app:
-        workbook = app.books.open(str(workbook_path), read_only=True)
+    if has_excel_runtime():
+        _require_excel_stack()
+        with _excel_app() as app:
+            workbook = app.books.open(str(workbook_path), read_only=True)
+            try:
+                sheet_analysis = _select_input_sheet(workbook)
+                sheet = sheet_analysis["sheet"]
+                header_detection = sheet_analysis["header_detection"]
+                meta_payload = dict(sheet_analysis["meta_payload"])
+                meta_payload["source_name"] = workbook_path.stem
+                items_frame = _read_table_as_dataframe(sheet, header_detection.row_number, header_detection.start_col)
+            finally:
+                _close_workbook(workbook)
+    else:
+        if load_workbook is None:
+            raise ExportError("Excel parsing requires openpyxl when the local Excel runtime is unavailable.")
+        workbook = load_workbook(workbook_path, read_only=True, data_only=True)
         try:
-            sheet_analysis = _select_input_sheet(workbook)
-            sheet = sheet_analysis["sheet"]
+            analyses = [_analyze_sheet_openpyxl(sheet) for sheet in workbook.worksheets]
+            analyses.sort(key=lambda item: item["score"], reverse=True)
+            sheet_analysis = analyses[0]
             header_detection = sheet_analysis["header_detection"]
+            if not header_detection.is_supported:
+                _build_missing_headers_error(sheet_analysis["sheet_name"], header_detection)
+            sheet = next(sheet for sheet in workbook.worksheets if sheet.title == sheet_analysis["sheet_name"])
+            matrix = _read_sheet_matrix_openpyxl(sheet)
             meta_payload = dict(sheet_analysis["meta_payload"])
             meta_payload["source_name"] = workbook_path.stem
-
-            items_frame = _read_table_as_dataframe(sheet, header_detection.row_number, header_detection.start_col)
+            items_frame = _read_table_as_dataframe_from_matrix(matrix, header_detection.row_number or INPUT_HEADER_ROW, header_detection.start_col)
         finally:
-            _close_workbook(workbook)
+            workbook.close()
 
     meta = validate_meta(meta_payload)
     discount = parse_optional_decimal(meta_payload.get("discount"), "折扣")
@@ -598,7 +651,8 @@ def export_quote_to_excel(
     output_dir: Path,
     template_path: Path | None = None,
 ) -> Path:
-    _require_excel_stack()
+    if pd is None:
+        raise ExportError("Excel export requires pandas.")
     output_dir.mkdir(parents=True, exist_ok=True)
     _ = template_path
 
@@ -620,37 +674,133 @@ def export_quote_to_excel(
     filename = build_output_filename(document.customer_name, document.template_name, "xlsx")
     output_path = build_unique_output_path(output_dir, filename)
 
-    with _excel_app() as app:
-        workbook = app.books.add()
-        try:
-            sheet = workbook.sheets[0]
-            sheet.name = "Quotation"
-
-            sheet.range("A1").value = document.company.logo_text or document.company.name[:3].upper()
-            sheet.range("D1").value = [[line] for line in document.company.lines]
-            sheet.range("A6").value = "QUOTATION"
-            sheet.range("A8").value = "CUSTOMER"
-            sheet.range("A9").value = [[line] for line in document.customer]
-            _write_dataframe(sheet, "E8", head_frame, with_header=True)
-            _write_dataframe(sheet, "A14", items_frame, with_header=True)
-
-            totals_start = 15 + len(items_frame)
-            _write_dataframe(sheet, f"D{totals_start}", totals_frame, with_header=True)
-
-            notes_row = totals_start + len(totals_frame) + 3
-            sheet.range(f"A{notes_row}").value = "Notes"
-            sheet.range(f"A{notes_row + 1}").value = "\n".join(document.notes)
-
-            if document.accept:
-                accept_row = notes_row + 5
-                sheet.range(f"A{accept_row}").value = "Customer Acceptance"
-                accept_frame = pd.DataFrame([{"Signature": "", "Name": "", "Date": ""}])
-                _write_dataframe(sheet, f"A{accept_row + 1}", accept_frame, with_header=True)
-
+    if has_excel_runtime():
+        _require_excel_stack()
+        with _excel_app() as app:
+            workbook = app.books.add()
             try:
-                _save_workbook(workbook, output_path)
-            except PermissionError as exc:
-                raise ExportError(ERR_WRITE_OUTPUT.format(path=output_path)) from exc
-        finally:
-            _close_workbook(workbook)
+                sheet = workbook.sheets[0]
+                sheet.name = "Quotation"
+
+                sheet.range("A1").value = document.company.logo_text or document.company.name[:3].upper()
+                sheet.range("D1").value = [[line] for line in document.company.lines]
+                sheet.range("A6").value = "QUOTATION"
+                sheet.range("A8").value = "CUSTOMER"
+                sheet.range("A9").value = [[line] for line in document.customer]
+                _write_dataframe(sheet, "E8", head_frame, with_header=True)
+                _write_dataframe(sheet, "A14", items_frame, with_header=True)
+
+                totals_start = 15 + len(items_frame)
+                _write_dataframe(sheet, f"D{totals_start}", totals_frame, with_header=True)
+
+                notes_row = totals_start + len(totals_frame) + 3
+                sheet.range(f"A{notes_row}").value = "Notes"
+                sheet.range(f"A{notes_row + 1}").value = "\n".join(document.notes)
+
+                if document.accept:
+                    accept_row = notes_row + 5
+                    sheet.range(f"A{accept_row}").value = "Customer Acceptance"
+                    accept_frame = pd.DataFrame([{"Signature": "", "Name": "", "Date": ""}])
+                    _write_dataframe(sheet, f"A{accept_row + 1}", accept_frame, with_header=True)
+
+                try:
+                    _save_workbook(workbook, output_path)
+                except PermissionError as exc:
+                    raise ExportError(ERR_WRITE_OUTPUT.format(path=output_path)) from exc
+            finally:
+                _close_workbook(workbook)
+        return output_path
+
+    if OpenpyxlWorkbook is None:
+        raise ExportError("Excel export requires openpyxl when the local Excel runtime is unavailable.")
+
+    workbook = OpenpyxlWorkbook()
+    sheet = workbook.active
+    sheet.title = "Quotation"
+
+    title_font = Font(name="Calibri", size=20, bold=True, color="AD132F")
+    section_font = Font(name="Calibri", size=10, bold=True)
+    normal_font = Font(name="Calibri", size=10)
+    small_font = Font(name="Calibri", size=9, color="666666")
+    white_bold_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+    fill_accent = PatternFill("solid", fgColor="B92D2D" if document.template_name == "apple" else "EFD6DA")
+    fill_note = PatternFill("solid", fgColor="FFF7F7" if document.template_name == "apple" else "EFEFEF")
+    fill_total = PatternFill("solid", fgColor="FFF7F7" if document.template_name == "apple" else "FAFAFA")
+    thin_border = Border(bottom=Side(style="thin", color="D9CBBF"))
+
+    sheet["A1"] = document.company.logo_text or document.company.name[:3].upper()
+    sheet["A1"].font = Font(name="Calibri", size=16, bold=True, color="FFFFFF")
+    sheet["A1"].fill = PatternFill("solid", fgColor="AD132F")
+    for row_index, line in enumerate(document.company.lines, start=1):
+        sheet.cell(row=row_index, column=6, value=line).font = small_font
+
+    sheet["A6"] = "QUOTATION"
+    sheet["A6"].font = title_font
+
+    for cell_name in ("A8", "B8", "C8", "D8", "E8", "F8", "G8", "H8"):
+        sheet[cell_name].fill = fill_accent
+    sheet["A8"] = "CUSTOMER"
+    sheet["A8"].font = white_bold_font if document.template_name == "apple" else section_font
+    if document.template_name != "apple":
+        sheet["A8"].fill = fill_accent
+    for row_index, line in enumerate(document.customer, start=9):
+        sheet.cell(row=row_index, column=1, value=line).font = normal_font
+        if document.template_name == "apple":
+            sheet.cell(row=row_index, column=1).fill = fill_accent
+            sheet.cell(row=row_index, column=1).font = Font(name="Calibri", size=10, color="FFFFFF")
+    for offset, field in enumerate(document.head, start=8):
+        target = sheet.cell(row=offset, column=6, value=f"{field.label}: {field.value}")
+        target.font = Font(name="Calibri", size=10, color="FFFFFF" if document.template_name == "apple" else "000000")
+        if document.template_name == "apple":
+            target.fill = fill_accent
+
+    header_row = 14
+    for column_index, header in enumerate(["Item", "Description", "Quantity", "Unit Price", "Amount"], start=1):
+        cell = sheet.cell(row=header_row, column=column_index, value=header)
+        cell.font = section_font
+        cell.border = Border(top=Side(style="medium", color="000000"), bottom=Side(style="medium", color="000000"))
+
+    for row_offset, item in enumerate(document.items, start=header_row + 1):
+        values = [item.item_name, item.description, f"{item.quantity.normalize()} {item.unit}", format_currency(item.unit_price), format_currency(item.amount)]
+        for column_index, value in enumerate(values, start=1):
+            cell = sheet.cell(row=row_offset, column=column_index, value=value)
+            cell.font = normal_font
+            cell.border = thin_border
+
+    totals_start = header_row + 1 + len(document.items)
+    for offset, total in enumerate(document.totals):
+        name_cell = sheet.cell(row=totals_start + offset, column=4, value=total.label)
+        value_cell = sheet.cell(row=totals_start + offset, column=5, value=format_currency(total.amount))
+        name_cell.font = section_font
+        value_cell.font = section_font
+        name_cell.fill = fill_total
+        value_cell.fill = fill_total
+
+    notes_row = totals_start + len(document.totals) + 2
+    sheet.cell(row=notes_row, column=1, value="Notes").font = section_font
+    note_cell = sheet.cell(row=notes_row + 1, column=1, value="\n".join(document.notes))
+    note_cell.fill = fill_note
+    note_cell.font = normal_font
+    note_cell.alignment = Alignment(wrap_text=True, vertical="top")
+
+    if document.accept:
+        accept_row = notes_row + 4
+        sheet.cell(row=accept_row, column=1, value="Customer Acceptance").font = section_font
+        for column_index, header in enumerate(["Signature", "Name", "Date"], start=1):
+            cell = sheet.cell(row=accept_row + 1, column=column_index, value=header)
+            cell.font = small_font
+            cell.border = Border(top=Side(style="thin", color="BBBBBB"), left=Side(style="thin", color="BBBBBB"), right=Side(style="thin", color="BBBBBB"), bottom=Side(style="thin", color="BBBBBB"))
+
+    sheet.column_dimensions["A"].width = 24
+    sheet.column_dimensions["B"].width = 28
+    sheet.column_dimensions["C"].width = 18
+    sheet.column_dimensions["D"].width = 14
+    sheet.column_dimensions["E"].width = 14
+    sheet.column_dimensions["F"].width = 28
+    sheet.freeze_panes = "A14"
+
+    try:
+        workbook.save(output_path)
+    except PermissionError as exc:
+        raise ExportError(ERR_WRITE_OUTPUT.format(path=output_path)) from exc
     return output_path
