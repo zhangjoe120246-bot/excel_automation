@@ -62,7 +62,7 @@ class QuoteAutomationApp:
         self.card_bg = "#FCF8F3"
         self.card_edge = "#D8C8B8"
         self.deep_ink = "#1F1713"
-        self.muted_ink = "#6B5C54"
+        self.muted_ink = "#51453F"
         self.hero_bg = "#1B232C"
         self.hero_edge = "#4A5966"
 
@@ -70,12 +70,16 @@ class QuoteAutomationApp:
         self.input_path = tk.StringVar(value=str(sample_path))
         self.output_dir = tk.StringVar(value=str(OUTPUT_DIR))
         self.template_name = tk.StringVar(value="simple")
+        self.template_display = tk.StringVar()
         self.export_pdf = tk.BooleanVar(value=True)
         self.export_html = tk.BooleanVar(value=True)
         self.export_docx = tk.BooleanVar(value=False)
         self.export_png = tk.BooleanVar(value=False)
         self.status_text = tk.StringVar(value=READY_TEXT)
         self.template_meta = {template.name: template for template in list_templates()}
+        self.template_display_to_name = {
+            self._template_selector_label(template): template.name for template in self.template_meta.values()
+        }
 
         self.template_badge_label: tk.Label | None = None
         self.template_title_label: tk.Label | None = None
@@ -261,7 +265,7 @@ class QuoteAutomationApp:
         self.hero_caption_label.pack(anchor="w")
         tk.Label(
             right,
-            text="模板色彩、导出组合与主按钮强调色会同步联动。",
+            text="模板色彩、导出组合与主按钮强调色会同步联动",
             bg="#F6EFE8",
             fg=self.deep_ink,
             font=("Segoe UI", 10),
@@ -391,12 +395,13 @@ class QuoteAutomationApp:
         template_box = ttk.Combobox(
             card,
             state="readonly",
-            textvariable=self.template_name,
-            values=[template.name for template in list_templates()],
+            textvariable=self.template_display,
+            values=[self._template_selector_label(template) for template in list_templates()],
             style="Template.TCombobox",
             font=("Segoe UI", 10),
         )
         template_box.pack(fill="x", pady=(8, 18))
+        template_box.bind("<<ComboboxSelected>>", self._on_template_selected)
 
         preview = tk.Frame(card, bg="#F8EFE8", highlightthickness=1, highlightbackground="#E4D5C8", padx=16, pady=16)
         preview.pack(fill="x")
@@ -558,6 +563,12 @@ class QuoteAutomationApp:
         if directory:
             self.output_dir.set(directory)
 
+    def _on_template_selected(self, _event: tk.Event[tk.Misc]) -> None:
+        selected = self.template_display.get()
+        template_name = self.template_display_to_name.get(selected)
+        if template_name is not None:
+            self.template_name.set(template_name)
+
     def _analyze_input(self) -> None:
         try:
             analysis = analyze_quote_input(Path(self.input_path.get()))
@@ -637,6 +648,9 @@ class QuoteAutomationApp:
             self.hero_metric_label.configure(text=template.display_name, fg=accent)
         if self.hero_caption_label is not None:
             self.hero_caption_label.configure(text=output_text)
+        selector_label = self._template_selector_label(template)
+        if self.template_display.get() != selector_label:
+            self.template_display.set(selector_label)
 
         if self.generate_button is not None:
             self.generate_button.configure(
@@ -697,6 +711,11 @@ class QuoteAutomationApp:
             for left_value, right_value in zip(left_rgb, right_rgb, strict=True)
         ]
         return "#" + "".join(f"{value:02X}" for value in mixed)
+
+    def _template_selector_label(self, template: object) -> str:
+        quote_template = template if hasattr(template, "display_name") else get_template("simple")
+        copy = TEMPLATE_COPY.get(quote_template.name, TEMPLATE_COPY["simple"])
+        return f"{quote_template.display_name} / {copy['headline']}"
 
     def run(self) -> None:
         self.root.mainloop()
