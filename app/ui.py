@@ -6,7 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from app.config import OUTPUT_DIR, SAMPLE_DATA_DIR, SETTINGS
 from app.docx_service import export_quote_to_docx
-from app.excel_service import bootstrap_assets, create_sample_assets, export_quote_to_excel, parse_quote_input
+from app.excel_service import analyze_quote_input, bootstrap_assets, create_sample_assets, export_quote_to_excel, parse_quote_input
 from app.exceptions import QuoteAutomationError
 from app.html_service import export_quote_to_html
 from app.messages import (
@@ -14,6 +14,8 @@ from app.messages import (
     HELPER_TEXT,
     READY_TEXT,
     UI_BROWSE,
+    UI_ANALYZE,
+    UI_ANALYZE_TITLE,
     UI_ERROR_TITLE,
     UI_EXPORT_DOCX,
     UI_EXPORT_HTML,
@@ -52,8 +54,8 @@ class QuoteAutomationApp:
         bootstrap_assets()
         self.root = tk.Tk()
         self.root.title(APP_TITLE)
-        self.root.geometry("1040x760")
-        self.root.minsize(980, 700)
+        self.root.geometry("1180x860")
+        self.root.minsize(1080, 780)
 
         self.base_bg = "#EEE5DB"
         self.shell_bg = "#F6F0E8"
@@ -86,6 +88,7 @@ class QuoteAutomationApp:
         self.output_summary_label: tk.Label | None = None
         self.status_banner: tk.Label | None = None
         self.generate_button: tk.Button | None = None
+        self.analyze_button: tk.Button | None = None
         self.hero_metric_label: tk.Label | None = None
         self.hero_caption_label: tk.Label | None = None
 
@@ -99,36 +102,31 @@ class QuoteAutomationApp:
         shell.pack(fill="both", expand=True)
         shell.grid_columnconfigure(0, weight=7)
         shell.grid_columnconfigure(1, weight=5)
-        shell.grid_rowconfigure(1, weight=1)
 
         self._build_hero(shell).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 22))
 
         left_column = tk.Frame(shell, bg=self.shell_bg)
-        left_column.grid(row=1, column=0, sticky="nsew", padx=(0, 14))
-        left_column.grid_rowconfigure(0, weight=1)
-        left_column.grid_columnconfigure(0, weight=1)
+        left_column.grid(row=1, column=0, sticky="new", padx=(0, 14))
 
         right_column = tk.Frame(shell, bg=self.shell_bg)
-        right_column.grid(row=1, column=1, sticky="nsew")
-        right_column.grid_rowconfigure(0, weight=1)
-        right_column.grid_columnconfigure(0, weight=1)
+        right_column.grid(row=1, column=1, sticky="new")
 
         source_card, source_body = self._create_card(
             left_column,
             eyebrow="Workspace",
             title="Input & Output",
-            description="从 Excel 读取一次报价数据，再统一导出到目标文件夹。",
+            description="选择输入 Excel 与输出目录，先分析再生成，主流程保持清晰。",
         )
-        source_card.grid(row=0, column=0, sticky="nsew")
+        source_card.pack(fill="x", anchor="n")
         self._build_source_card(source_body)
 
         helper_card, helper_body = self._create_card(
             left_column,
             eyebrow="Guide",
             title="Quotr Input Contract",
-            description="入口界面先说明规则，再让使用者开始生成。",
+            description="当前版本支持固定布局、英文别名布局和中文布局。",
         )
-        helper_card.grid(row=1, column=0, sticky="ew", pady=(14, 0))
+        helper_card.pack(fill="x", anchor="n", pady=(14, 0))
         self._build_helper_card(helper_body)
 
         template_card, template_body = self._create_card(
@@ -137,16 +135,16 @@ class QuoteAutomationApp:
             title="Template Direction",
             description="让模板选择成为主流程的一部分，而不是隐藏参数。",
         )
-        template_card.grid(row=0, column=0, sticky="nsew")
+        template_card.pack(fill="x", anchor="n")
         self._build_template_card(template_body)
 
         action_card, action_body = self._create_card(
             right_column,
             eyebrow="Output",
             title="Generate Quote",
-            description="主操作区单独抬高，保持明确的视觉终点。",
+            description="先看输入分析，再决定是否直接导出成报价文件。",
         )
-        action_card.grid(row=1, column=0, sticky="ew", pady=(14, 0))
+        action_card.pack(fill="x", anchor="n", pady=(14, 0))
         self._build_action_card(action_body)
 
         for variable in (self.template_name, self.input_path, self.output_dir):
@@ -187,7 +185,7 @@ class QuoteAutomationApp:
             highlightthickness=1,
             highlightbackground=self.hero_edge,
             padx=28,
-            pady=26,
+            pady=22,
         )
         hero.grid_columnconfigure(0, weight=3)
         hero.grid_columnconfigure(1, weight=2)
@@ -207,7 +205,7 @@ class QuoteAutomationApp:
             text="Push the UI closer to quotr.",
             bg=self.hero_bg,
             fg="#FFF9F2",
-            font=("Georgia", 27, "bold"),
+            font=("Georgia", 24, "bold"),
         ).pack(anchor="w", pady=(10, 8))
         tk.Label(
             left,
@@ -250,7 +248,7 @@ class QuoteAutomationApp:
             text="Simple",
             bg="#F6EFE8",
             fg=self.deep_ink,
-            font=("Georgia", 23, "bold"),
+            font=("Georgia", 21, "bold"),
         )
         self.hero_metric_label.pack(anchor="w", pady=(10, 6))
         self.hero_caption_label = tk.Label(
@@ -292,17 +290,15 @@ class QuoteAutomationApp:
             bg=self.card_bg,
             fg=self.muted_ink,
             font=("Segoe UI", 10),
-            wraplength=460,
+            wraplength=420,
             justify="left",
         ).pack(anchor="w", pady=(0, 18))
         body = tk.Frame(card, bg=self.card_bg)
-        body.pack(fill="both", expand=True)
+        body.pack(fill="x")
         return card, body
 
     def _build_source_card(self, card: tk.Frame) -> None:
-        card.grid_columnconfigure(0, weight=1)
-
-        self._build_path_field(card, 0, UI_INPUT_LABEL, self.input_path, self._pick_input)
+        self._build_path_field(card, UI_INPUT_LABEL, self.input_path, self._pick_input)
         self.path_summary_label = tk.Label(
             card,
             text="",
@@ -310,10 +306,11 @@ class QuoteAutomationApp:
             fg=self.muted_ink,
             font=("Segoe UI", 9),
             justify="left",
+            wraplength=420,
         )
-        self.path_summary_label.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.path_summary_label.pack(anchor="w", fill="x", pady=(6, 0))
 
-        self._build_path_field(card, 3, UI_OUTPUT_LABEL, self.output_dir, self._pick_output, top_pad=18)
+        self._build_path_field(card, UI_OUTPUT_LABEL, self.output_dir, self._pick_output, top_pad=18)
         self.output_summary_label = tk.Label(
             card,
             text="",
@@ -321,28 +318,27 @@ class QuoteAutomationApp:
             fg=self.muted_ink,
             font=("Segoe UI", 9),
             justify="left",
+            wraplength=420,
         )
-        self.output_summary_label.grid(row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.output_summary_label.pack(anchor="w", fill="x", pady=(6, 0))
 
     def _build_path_field(
         self,
         card: tk.Frame,
-        row: int,
         label_text: str,
         variable: tk.StringVar,
         command: object,
         *,
         top_pad: int = 0,
     ) -> None:
-        tk.Label(card, text=label_text, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).grid(
-            row=row,
-            column=0,
-            columnspan=2,
-            sticky="w",
+        tk.Label(card, text=label_text, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).pack(
+            anchor="w",
             pady=(top_pad, 0),
         )
+        row_frame = tk.Frame(card, bg=self.card_bg)
+        row_frame.pack(fill="x", pady=(8, 0))
         entry = tk.Entry(
-            card,
+            row_frame,
             textvariable=variable,
             font=("Segoe UI", 10),
             bd=0,
@@ -353,9 +349,9 @@ class QuoteAutomationApp:
             fg=self.deep_ink,
             insertbackground=self.deep_ink,
         )
-        entry.grid(row=row + 1, column=0, sticky="ew", pady=(8, 0), padx=(0, 10), ipady=10)
+        entry.pack(side="left", fill="x", expand=True, padx=(0, 10), ipady=10)
         button = tk.Button(
-            card,
+            row_frame,
             text=UI_BROWSE,
             command=command,
             font=("Segoe UI Semibold", 10),
@@ -369,8 +365,7 @@ class QuoteAutomationApp:
             pady=10,
             cursor="hand2",
         )
-        button.grid(row=row + 1, column=1, sticky="ew", pady=(8, 0))
-        card.grid_columnconfigure(0, weight=1)
+        button.pack(side="right")
 
     def _build_helper_card(self, card: tk.Frame) -> None:
         helper_lines = [line for line in HELPER_TEXT.splitlines() if line]
@@ -472,6 +467,7 @@ class QuoteAutomationApp:
             fg=self.deep_ink,
             font=("Segoe UI", 10),
             justify="left",
+            wraplength=340,
         )
         self.export_summary_label.pack(anchor="w")
 
@@ -482,12 +478,30 @@ class QuoteAutomationApp:
             bg="#F6EBE5",
             fg="#8E2F3B",
             font=("Segoe UI Semibold", 10),
-            wraplength=340,
+            wraplength=360,
             justify="left",
+            anchor="w",
             padx=12,
             pady=10,
         )
         self.status_banner.pack(fill="x")
+
+        self.analyze_button = tk.Button(
+            card,
+            text=UI_ANALYZE,
+            command=self._analyze_input,
+            font=("Segoe UI Semibold", 11),
+            relief="flat",
+            bd=0,
+            padx=16,
+            pady=11,
+            cursor="hand2",
+            bg="#EADCCF",
+            fg=self.deep_ink,
+            activebackground="#DDCCBC",
+            activeforeground=self.deep_ink,
+        )
+        self.analyze_button.pack(fill="x", pady=(16, 10))
 
         self.generate_button = tk.Button(
             card,
@@ -500,7 +514,7 @@ class QuoteAutomationApp:
             pady=14,
             cursor="hand2",
         )
-        self.generate_button.pack(fill="x", pady=(16, 14))
+        self.generate_button.pack(fill="x", pady=(0, 14))
 
         tk.Label(
             card,
@@ -543,6 +557,27 @@ class QuoteAutomationApp:
         directory = filedialog.askdirectory()
         if directory:
             self.output_dir.set(directory)
+
+    def _analyze_input(self) -> None:
+        try:
+            analysis = analyze_quote_input(Path(self.input_path.get()))
+            lines = [
+                f"Classification: {analysis.classification}",
+                f"Sheet: {analysis.sheet_name}",
+                f"Header row: {analysis.header_row or 'n/a'}",
+                f"Matched headers: {', '.join(analysis.matched_headers) or 'none'}",
+                f"Missing headers: {', '.join(analysis.missing_headers) or 'none'}",
+                analysis.message,
+            ]
+            message = "\n".join(lines)
+            self.status_text.set(message)
+            messagebox.showinfo(UI_ANALYZE_TITLE, message)
+        except QuoteAutomationError as exc:
+            self.status_text.set(str(exc))
+            messagebox.showerror(UI_ERROR_TITLE, str(exc))
+        except Exception as exc:  # pragma: no cover
+            self.status_text.set(str(exc))
+            messagebox.showerror(UI_UNEXPECTED_TITLE, str(exc))
 
     def _refresh_visual_state(self, *_args: object) -> None:
         template = self.template_meta.get(self.template_name.get(), get_template("simple"))
@@ -610,6 +645,12 @@ class QuoteAutomationApp:
                 activebackground=accent_deep,
                 activeforeground="#FFF9F2",
             )
+        if self.analyze_button is not None:
+            self.analyze_button.configure(
+                highlightthickness=1,
+                highlightbackground=accent_soft,
+                highlightcolor=accent_soft,
+            )
         if self.status_banner is not None:
             self.status_banner.configure(bg=accent_soft, fg=accent_deep)
 
@@ -627,7 +668,7 @@ class QuoteAutomationApp:
                 generated_paths.append(str(export_quote_to_docx(document, base_output_dir)))
             if self.export_png.get():
                 generated_paths.append(str(export_quote_to_png(document, base_output_dir)))
-            self.status_text.set("已生成文件：" + " | ".join(generated_paths))
+            self.status_text.set("已生成文件：\n" + "\n".join(generated_paths))
             messagebox.showinfo(UI_SUCCESS_TITLE, "报价单生成成功。\n" + "\n".join(generated_paths))
         except QuoteAutomationError as exc:
             self.status_text.set(str(exc))
