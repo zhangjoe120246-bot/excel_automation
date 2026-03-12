@@ -4,7 +4,7 @@ import unittest
 
 from app.exceptions import ValidationError
 from app.models import QuoteItem, QuoteMeta
-from app.quote_service import build_quote_document, calculate_subtotal
+from app.quote_service import build_quote_document, calculate_subtotal, format_currency
 
 
 class QuoteServiceTests(unittest.TestCase):
@@ -42,6 +42,29 @@ class QuoteServiceTests(unittest.TestCase):
         items = [QuoteItem("Pump", "Industrial pump", "pcs", Decimal("1"), Decimal("100"))]
         with self.assertRaises(ValidationError):
             build_quote_document(QuoteMeta(customer_name="Acme"), items, Decimal("120"))
+
+    def test_build_quote_document_defaults_quote_number_and_valid_till(self) -> None:
+        items = [QuoteItem("Pump", "Industrial pump", "pcs", Decimal("1"), Decimal("100"))]
+        meta = QuoteMeta(
+            customer_name="Acme Trading",
+            valid_from=date(2026, 3, 12),
+            source_name="march sample",
+        )
+
+        document = build_quote_document(meta, items)
+
+        self.assertEqual(document.head[0].value, "QT-MARCH-SAMPLE")
+        self.assertEqual(document.head[2].value, "2026-03-26")
+        self.assertEqual(document.discount, Decimal("0"))
+
+    def test_build_quote_document_omits_discount_row_when_zero(self) -> None:
+        items = [QuoteItem("Pump", "Industrial pump", "pcs", Decimal("1"), Decimal("100"))]
+        document = build_quote_document(QuoteMeta(customer_name="Acme"), items, Decimal("0"))
+
+        self.assertEqual([row.label for row in document.totals], ["SUB-TOTAL", "GRAND TOTAL"])
+
+    def test_format_currency_rounds_to_two_decimals(self) -> None:
+        self.assertEqual(format_currency(Decimal("12.345")), "RMB 12.34")
 
 
 if __name__ == "__main__":
