@@ -264,6 +264,29 @@ class RealWorkbookParsingTests(unittest.TestCase):
         self.assertIn("DESCRIPTION OF WORK", message)
         self.assertIn("AMOUNT", message)
 
+    def test_product_import_template_is_rejected_as_catalog_layout(self) -> None:
+        workbook = FakeWorkbook(
+            [
+                FakeSheet(
+                    "products-import",
+                    [
+                        ["Category", "Title", "Image", "Brand", "SKU", "Price", "Currency", "Type", "Quantity"],
+                        ["cat1", "Sample Product 1", "https://example.com/p1.jpg", "PHILIPS", "HR1388", "120", "USD", "PHYSICAL", "10"],
+                        ["cat1", "Sample Product 2", "https://example.com/p2.jpg", "PHILIPS", "HR3705", "89", "USD", "PHYSICAL", "10"],
+                    ],
+                )
+            ]
+        )
+
+        with self.assertRaises(ValidationError) as context:
+            self._parse_with_workbook(workbook)
+
+        message = str(context.exception)
+        self.assertIn("products-import", message)
+        self.assertIn("商品/库存导入模板", message)
+        self.assertIn("Category", message)
+        self.assertIn("SKU", message)
+
 
 if __name__ == "__main__":
     unittest.main()

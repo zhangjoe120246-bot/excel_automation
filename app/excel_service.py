@@ -34,6 +34,7 @@ from app.input_mapping import (
     detect_header_row,
     detect_sheet_name_bonus,
     looks_like_output_template,
+    looks_like_product_import_template,
     resolve_header_row,
     resolve_metadata_labels,
 )
@@ -41,6 +42,7 @@ from app.messages import (
     ERR_EXCEL_RUNTIME,
     ERR_INPUT_NOT_FOUND,
     ERR_OUTPUT_TEMPLATE_LAYOUT,
+    ERR_PRODUCT_IMPORT_LAYOUT,
     ERR_SHEET_MISSING_HEADERS,
     ERR_WORKBOOK_LAYOUT,
     ERR_WRITE_OUTPUT,
@@ -194,6 +196,13 @@ def _analyze_sheet(sheet: Any) -> dict[str, Any]:
 def _build_missing_headers_error(sheet_name: str, header_detection: Any) -> None:
     missing_headers = build_missing_header_details(header_detection.missing_required_headers)
     detected_headers = "、".join(header_detection.detected_headers) or "无"
+    if looks_like_product_import_template(header_detection.header_values):
+        raise ValidationError(
+            ERR_PRODUCT_IMPORT_LAYOUT.format(
+                sheet_name=sheet_name,
+                detected_headers=detected_headers,
+            )
+        )
     if looks_like_output_template(header_detection.header_values):
         raise ValidationError(
             ERR_OUTPUT_TEMPLATE_LAYOUT.format(

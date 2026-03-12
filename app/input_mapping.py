@@ -166,6 +166,31 @@ OUTPUT_TEMPLATE_HEADER_ALIASES = {
         "Total",
     ),
 }
+PRODUCT_IMPORT_HEADER_ALIASES = {
+    "item_like": (
+        "Title",
+        "Product Title",
+        "Product Name",
+        "Name",
+    ),
+    "price_like": (
+        "Price",
+        "Unit Price",
+        "Sale Price",
+    ),
+    "quantity_like": (
+        "Quantity",
+        "Qty",
+        "Stock",
+    ),
+    "catalog_marker": (
+        "Category",
+        "SKU",
+        "Currency",
+        "Type",
+        "Brand",
+    ),
+}
 
 
 def normalize_lookup_token(value: Any) -> str:
@@ -190,6 +215,10 @@ CANONICAL_HEADER_INDEX = {normalize_lookup_token(header): header for header in I
 OUTPUT_TEMPLATE_INDEX = {
     group_name: {normalize_lookup_token(alias) for alias in aliases}
     for group_name, aliases in OUTPUT_TEMPLATE_HEADER_ALIASES.items()
+}
+PRODUCT_IMPORT_INDEX = {
+    group_name: {normalize_lookup_token(alias) for alias in aliases}
+    for group_name, aliases in PRODUCT_IMPORT_HEADER_ALIASES.items()
 }
 
 
@@ -315,3 +344,21 @@ def looks_like_output_template(header_values: list[Any]) -> bool:
         any(token in OUTPUT_TEMPLATE_INDEX[group_name] for token in tokens)
         for group_name in ("description_like", "quantity_like", "unit_price_like", "amount_like")
     )
+
+
+def looks_like_product_import_template(header_values: list[Any]) -> bool:
+    tokens = {normalize_lookup_token(value) for value in header_values if normalize_text(value)}
+    if not tokens:
+        return False
+
+    has_customer_meta = any(
+        token in METADATA_ALIAS_INDEX and METADATA_ALIAS_INDEX[token] in {"customer_name", "quote_number"}
+        for token in tokens
+    )
+    if has_customer_meta:
+        return False
+
+    required_groups = ("item_like", "price_like", "quantity_like")
+    has_required_groups = all(any(token in PRODUCT_IMPORT_INDEX[group_name] for token in tokens) for group_name in required_groups)
+    has_catalog_marker = any(token in PRODUCT_IMPORT_INDEX["catalog_marker"] for token in tokens)
+    return has_required_groups and has_catalog_marker
