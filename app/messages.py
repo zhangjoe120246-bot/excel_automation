@@ -23,10 +23,10 @@ UI_UNEXPECTED_TITLE = "未预期错误"
 UI_VERSION_LABEL = "版本：{version}"
 
 HELPER_TEXT = (
-    "Quotr 风格输入规范：\n"
-    "- B1:B8 为客户与报价头信息\n"
-    "- 第 10 行为商品表头\n"
-    "- 第 11 行开始为商品数据\n"
+    "支持固定布局和真实客户布局：\n"
+    "- 可识别带标签的客户信息区（中英文字段均可）\n"
+    "- 会自动查找商品表头行和工作表\n"
+    "- 支持 Product Name / Qty / Price / 品名 / 数量 / 单价 等别名\n"
     "- 缺失样例文件时会自动生成"
 )
 
@@ -41,6 +41,8 @@ ERR_REQUIRED = "{field}{location}不能为空。"
 ERR_NO_ITEMS = "未找到有效的商品行。"
 ERR_AT_LEAST_ONE = "至少需要一条商品数据。"
 ERR_MISSING_HEADERS = "缺少必填表头：{headers}"
+ERR_WORKBOOK_LAYOUT = "未找到可识别的商品表头。支持示例：{examples}"
+ERR_SHEET_MISSING_HEADERS = "工作表“{sheet_name}”第 {row_number} 行缺少必填表头映射：{headers}。已识别表头：{detected_headers}"
 ERR_DUPLICATE_ITEMS = "发现重复商品行：{rows}"
 ERR_DISCOUNT_EXCEEDS = "折扣金额不能大于小计。"
 ERR_EXCEL_RUNTIME = "当前环境无法启动 Microsoft Excel。请确认已安装桌面版 Excel，并在当前登录会话中可以正常打开 Excel。"
