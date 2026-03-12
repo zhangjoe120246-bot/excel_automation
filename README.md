@@ -158,6 +158,14 @@ python -m unittest discover -s tests
 python -m pytest -q tests
 ```
 
+Run Excel integration tests only when you explicitly want COM-backed coverage:
+
+```powershell
+$env:RUN_EXCEL_INTEGRATION="1"
+python -m unittest discover -s tests
+python -m pytest -q tests
+```
+
 ## Notes
 
 - The project uses local files only

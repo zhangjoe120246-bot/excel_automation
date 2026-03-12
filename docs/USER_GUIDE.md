@@ -108,3 +108,13 @@ Clean build and test artifacts:
 ```powershell
 .\clean.ps1
 ```
+
+## Test Notes
+
+The Excel integration tests are opt-in. Enable them only on a machine where desktop Excel can be launched in the current user session:
+
+```powershell
+$env:RUN_EXCEL_INTEGRATION="1"
+python -m unittest discover -s tests
+python -m pytest -q tests
+```

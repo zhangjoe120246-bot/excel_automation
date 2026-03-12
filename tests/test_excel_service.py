@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import unittest
@@ -23,7 +24,8 @@ from app.template_registry import get_template, list_templates
 
 
 STACK_AVAILABLE = all(importlib.util.find_spec(name) for name in ("pandas", "xlwings", "pdfme"))
-EXCEL_RUNTIME_AVAILABLE = STACK_AVAILABLE and has_excel_runtime()
+EXCEL_INTEGRATION_ENABLED = os.environ.get("RUN_EXCEL_INTEGRATION") == "1"
+EXCEL_RUNTIME_AVAILABLE = EXCEL_INTEGRATION_ENABLED and STACK_AVAILABLE and has_excel_runtime()
 
 if EXCEL_RUNTIME_AVAILABLE:
     import xlwings as xw
@@ -31,7 +33,7 @@ if EXCEL_RUNTIME_AVAILABLE:
 
 @unittest.skipUnless(
     EXCEL_RUNTIME_AVAILABLE,
-    "pandas + xlwings + pdfme dependencies and a local Excel runtime are required for integration tests.",
+    "Set RUN_EXCEL_INTEGRATION=1 and ensure pandas + xlwings + pdfme with a local Excel runtime are available.",
 )
 class ExcelServiceTests(unittest.TestCase):
     def setUp(self) -> None:
