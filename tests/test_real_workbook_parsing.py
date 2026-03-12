@@ -234,6 +234,35 @@ class RealWorkbookParsingTests(unittest.TestCase):
         self.assertIn("Description", message)
         self.assertIn("Specification", message)
 
+    def test_vertex42_style_quote_template_is_rejected_as_output_layout(self) -> None:
+        workbook = FakeWorkbook(
+            [
+                FakeSheet(
+                    "QUOTE",
+                    [
+                        ["[Company Name]", "", "", "", "", "", "", "", "", "QUOTATION"],
+                        ["Phone: (000) 000-0000", "", "", "", "", "", "QUOTE #", "", "DATE"],
+                        ["", "", "", "", "", "", "2034", "", "2026-03-12"],
+                        ["", "", "", "", "", "", "CUSTOMER ID", "", "VALID UNTIL"],
+                        ["CUSTOMER INFO", "", "", "", "", "", "Prepared By:"],
+                        ["[Name]"],
+                        ["[Company Name]"],
+                        ["DESCRIPTION OF WORK", "", "", "", "", "QTY", "UNIT PRICE", "AMOUNT"],
+                        ["Service Fee", "", "", "", "", "1", "200", "200"],
+                        ["Labor: 5 hours at $75/hr", "", "", "", "", "5", "75", "375"],
+                    ],
+                )
+            ]
+        )
+
+        with self.assertRaises(ValidationError) as context:
+            self._parse_with_workbook(workbook)
+
+        message = str(context.exception)
+        self.assertIn("QUOTE", message)
+        self.assertIn("Item", message)
+        self.assertIn("Product Name", message)
+
 
 if __name__ == "__main__":
     unittest.main()

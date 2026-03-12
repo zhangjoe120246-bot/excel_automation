@@ -10,5 +10,6 @@ build/
 output/*.xlsx
 output/*.pdf
 output/*.html
+sample_data/external/*.xlsx
 reference/
 参考/
