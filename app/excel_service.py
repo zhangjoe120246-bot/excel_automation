@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path
 import shutil
 from typing import Any, Iterator
@@ -29,7 +30,7 @@ from app.config import (
     REQUIRED_HEADERS,
 )
 from app.exceptions import ExportError, ValidationError
-from app.messages import ERR_INPUT_NOT_FOUND, ERR_MISSING_HEADERS, ERR_WRITE_OUTPUT
+from app.messages import ERR_EXCEL_RUNTIME, ERR_INPUT_NOT_FOUND, ERR_MISSING_HEADERS, ERR_WRITE_OUTPUT
 from app.models import QuoteDocument
 from app.output_utils import build_unique_output_path, sanitize_filename
 from app.quote_service import build_quote_document, format_currency
@@ -50,14 +51,51 @@ def _require_excel_stack() -> None:
         raise ExportError(f"Excel workflow requires {', '.join(missing)}. Install dependencies first.")
 
 
+@lru_cache(maxsize=1)
+def _probe_excel_runtime_error() -> str | None:
+    try:
+        _require_excel_stack()
+    except ExportError as exc:
+        return str(exc)
+
+    try:
+        app = xw.App(visible=False, add_book=False)
+    except Exception:
+        return ERR_EXCEL_RUNTIME
+
+    try:
+        return None
+    finally:
+        try:
+            app.quit()
+        except Exception:  # pragma: no cover
+            pass
+
+
+def has_excel_runtime() -> bool:
+    return _probe_excel_runtime_error() is None
+
+
+def ensure_excel_runtime() -> None:
+    runtime_error = _probe_excel_runtime_error()
+    if runtime_error is not None:
+        raise ExportError(runtime_error)
+
+
 @contextmanager
 def _excel_app() -> Iterator[Any]:
-    _require_excel_stack()
-    app = xw.App(visible=False, add_book=False)
+    ensure_excel_runtime()
+    try:
+        app = xw.App(visible=False, add_book=False)
+    except Exception as exc:
+        raise ExportError(ERR_EXCEL_RUNTIME) from exc
     try:
         yield app
     finally:
-        app.quit()
+        try:
+            app.quit()
+        except Exception:  # pragma: no cover
+            pass
 
 
 def _close_workbook(workbook: Any) -> None:

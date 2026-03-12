@@ -4,7 +4,7 @@ import shutil
 import unittest
 from unittest.mock import patch
 
-from app.excel_service import create_quote_template, create_sample_input, export_quote_to_excel, parse_quote_input
+from app.excel_service import create_quote_template, create_sample_input, export_quote_to_excel, has_excel_runtime, parse_quote_input
 from app.exceptions import ExportError, ValidationError
 from app.html_service import export_quote_to_html, render_quote_html
 from app.pdf_service import export_quote_to_pdf
@@ -12,12 +12,16 @@ from app.template_registry import get_template, list_templates
 
 
 STACK_AVAILABLE = all(importlib.util.find_spec(name) for name in ("pandas", "xlwings", "pdfme"))
+EXCEL_RUNTIME_AVAILABLE = STACK_AVAILABLE and has_excel_runtime()
 
-if STACK_AVAILABLE:
+if EXCEL_RUNTIME_AVAILABLE:
     import xlwings as xw
 
 
-@unittest.skipUnless(STACK_AVAILABLE, "pandas + xlwings + pdfme dependencies are required for integration tests.")
+@unittest.skipUnless(
+    EXCEL_RUNTIME_AVAILABLE,
+    "pandas + xlwings + pdfme dependencies and a local Excel runtime are required for integration tests.",
+)
 class ExcelServiceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_path = Path("output") / "test_work" / self._testMethodName

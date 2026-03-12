@@ -31,18 +31,18 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
 
-    bootstrap_assets()
-
-    if args.bootstrap:
-        sample_path = create_sample_assets(SAMPLE_DATA_DIR / "sample_quote_input.xlsx", force=True)
-        print(BOOTSTRAP_DONE.format(path=sample_path))
-        return
-
-    if args.ui or not args.input:
-        run_ui()
-        return
-
     try:
+        bootstrap_assets()
+
+        if args.bootstrap:
+            sample_path = create_sample_assets(SAMPLE_DATA_DIR / "sample_quote_input.xlsx", force=True)
+            print(BOOTSTRAP_DONE.format(path=sample_path))
+            return
+
+        if args.ui or not args.input:
+            run_ui()
+            return
+
         document = parse_quote_input(args.input, template_name=args.template)
         excel_path = export_quote_to_excel(document, args.output)
         print(SUCCESS_EXCEL.format(path=excel_path))
