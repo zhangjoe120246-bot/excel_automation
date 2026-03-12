@@ -87,6 +87,7 @@ class QuoteAutomationApp:
         self.template_preview_panel: tk.Frame | None = None
         self.template_swatch: tk.Frame | None = None
         self.template_chip_labels: list[tk.Label] = []
+        self.template_combobox: ttk.Combobox | None = None
         self.export_summary_label: tk.Label | None = None
         self.path_summary_label: tk.Label | None = None
         self.output_summary_label: tk.Label | None = None
@@ -178,6 +179,7 @@ class QuoteAutomationApp:
         style.map(
             "Template.TCombobox",
             fieldbackground=[("readonly", "#FFFDFB")],
+            foreground=[("readonly", self.deep_ink)],
             selectbackground=[("readonly", "#FFFDFB")],
             selectforeground=[("readonly", self.deep_ink)],
         )
@@ -402,6 +404,7 @@ class QuoteAutomationApp:
         )
         template_box.pack(fill="x", pady=(8, 18))
         template_box.bind("<<ComboboxSelected>>", self._on_template_selected)
+        self.template_combobox = template_box
 
         preview = tk.Frame(card, bg="#F8EFE8", highlightthickness=1, highlightbackground="#E4D5C8", padx=16, pady=16)
         preview.pack(fill="x")
@@ -651,6 +654,10 @@ class QuoteAutomationApp:
         selector_label = self._template_selector_label(template)
         if self.template_display.get() != selector_label:
             self.template_display.set(selector_label)
+        if self.template_combobox is not None:
+            labels = list(self.template_combobox.cget("values"))
+            if selector_label in labels:
+                self.template_combobox.current(labels.index(selector_label))
 
         if self.generate_button is not None:
             self.generate_button.configure(
