@@ -37,14 +37,14 @@ from app.template_registry import get_template, list_templates
 
 TEMPLATE_COPY = {
     "simple": {
-        "headline": "Editorial Balance",
-        "summary": "大面积留白与规整分区，适合多数正式企业报价。",
-        "chips": ("Clean grid", "Neutral tone", "Client-ready"),
+        "headline": "标准商务版式",
+        "summary": "信息层级清楚、留白克制，适合日常正式报价与客户确认。",
+        "chips": ("标准报价", "信息清晰", "直接发送"),
     },
     "apple": {
-        "headline": "Bold Showcase",
-        "summary": "更强的品牌红和更明显的对比，适合销售推进与演示场景。",
-        "chips": ("Brand-first", "High contrast", "Pitch mode"),
+        "headline": "强调展示版式",
+        "summary": "对比更强、品牌感更明显，适合方案演示与销售推进场景。",
+        "chips": ("强调品牌", "更强对比", "展示优先"),
     },
 }
 
@@ -113,36 +113,36 @@ class QuoteAutomationApp:
 
         source_card, source_body = self._create_card(
             left_column,
-            eyebrow="Workspace",
-            title="Input & Output",
-            description="选择输入 Excel 与输出目录，先分析再生成，主流程保持清晰。",
+            eyebrow="工作区",
+            title="输入与输出",
+            description="选择输入 Excel 与输出目录，建议先分析输入，再生成报价文件。",
         )
         source_card.pack(fill="x", anchor="n")
         self._build_source_card(source_body)
 
         helper_card, helper_body = self._create_card(
             left_column,
-            eyebrow="Guide",
-            title="Quotr Input Contract",
-            description="当前版本支持固定布局、英文别名布局和中文布局。",
+            eyebrow="说明",
+            title="输入规则",
+            description="当前版本支持固定布局、英文别名布局与中文布局三类输入方式。",
         )
         helper_card.pack(fill="x", anchor="n", pady=(14, 0))
         self._build_helper_card(helper_body)
 
         template_card, template_body = self._create_card(
             right_column,
-            eyebrow="Theme",
-            title="Template Direction",
-            description="让模板选择成为主流程的一部分，而不是隐藏参数。",
+            eyebrow="模板",
+            title="报价样式",
+            description="模板会影响颜色、信息区风格和导出文档的整体观感。",
         )
         template_card.pack(fill="x", anchor="n")
         self._build_template_card(template_body)
 
         action_card, action_body = self._create_card(
             right_column,
-            eyebrow="Output",
-            title="Generate Quote",
-            description="先看输入分析，再决定是否直接导出成报价文件。",
+            eyebrow="操作",
+            title="生成报价单",
+            description="先确认输入是否可用，再一键导出到目标文件夹。",
         )
         action_card.pack(fill="x", anchor="n", pady=(14, 0))
         self._build_action_card(action_body)
@@ -195,21 +195,21 @@ class QuoteAutomationApp:
 
         tk.Label(
             left,
-            text="QUOTATION STUDIO",
+            text="报价单工作台",
             bg=self.hero_bg,
             fg="#E7A28D",
             font=("Segoe UI Semibold", 10),
         ).pack(anchor="w")
         tk.Label(
             left,
-            text="Push the UI closer to quotr.",
+            text="面向交付的报价单生成工具",
             bg=self.hero_bg,
             fg="#FFF9F2",
             font=("Georgia", 24, "bold"),
         ).pack(anchor="w", pady=(10, 8))
         tk.Label(
             left,
-            text="让桌面入口先表达品牌化报价流程，再承接 Excel 输入与多模板、多格式导出。",
+            text="从输入校验、模板选择到多格式导出，把报价流程收敛为一条清晰、可复用的本地工作流。",
             bg=self.hero_bg,
             fg="#D0D8DF",
             font=("Segoe UI", 11),
@@ -220,9 +220,9 @@ class QuoteAutomationApp:
         badge_row = tk.Frame(left, bg=self.hero_bg)
         badge_row.pack(anchor="w", pady=(18, 0))
         for text, background, foreground in (
-            ("Excel Intake", "#2A3540", "#F5E8D7"),
-            ("Multi-template", "#F0D3C7", "#281A16"),
-            ("PDF / HTML / DOCX / PNG", "#24313D", "#D8E1EA"),
+            ("Excel 输入", "#2A3540", "#F5E8D7"),
+            ("模板切换", "#F0D3C7", "#281A16"),
+            ("多格式导出", "#24313D", "#D8E1EA"),
         ):
             tk.Label(
                 badge_row,
@@ -238,7 +238,7 @@ class QuoteAutomationApp:
         right.grid(row=0, column=1, sticky="nsew")
         tk.Label(
             right,
-            text="ACTIVE TEMPLATE",
+            text="当前模板",
             bg="#F6EFE8",
             fg=self.muted_ink,
             font=("Segoe UI Semibold", 9),
@@ -253,7 +253,7 @@ class QuoteAutomationApp:
         self.hero_metric_label.pack(anchor="w", pady=(10, 6))
         self.hero_caption_label = tk.Label(
             right,
-            text="3 formats active",
+            text="3 种格式已启用",
             bg="#F6EFE8",
             fg=self.muted_ink,
             font=("Segoe UI", 10),
@@ -261,7 +261,7 @@ class QuoteAutomationApp:
         self.hero_caption_label.pack(anchor="w")
         tk.Label(
             right,
-            text="模板色彩、导出组合和主按钮强调色会同步联动。",
+            text="模板色彩、导出组合与主按钮强调色会同步联动。",
             bg="#F6EFE8",
             fg=self.deep_ink,
             font=("Segoe UI", 10),
@@ -370,7 +370,7 @@ class QuoteAutomationApp:
     def _build_helper_card(self, card: tk.Frame) -> None:
         helper_lines = [line for line in HELPER_TEXT.splitlines() if line]
         for line in helper_lines:
-            if line.startswith("Quotr"):
+            if line.startswith("支持"):
                 tk.Label(card, text=line, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).pack(
                     anchor="w"
                 )
@@ -449,7 +449,7 @@ class QuoteAutomationApp:
         options_card.pack(fill="x", pady=(18, 0))
         tk.Label(
             options_card,
-            text="EXPORT FORMATS",
+            text="导出格式",
             bg="#FFF9F3",
             fg=self.muted_ink,
             font=("Segoe UI Semibold", 9),
@@ -562,11 +562,11 @@ class QuoteAutomationApp:
         try:
             analysis = analyze_quote_input(Path(self.input_path.get()))
             lines = [
-                f"Classification: {analysis.classification}",
-                f"Sheet: {analysis.sheet_name}",
-                f"Header row: {analysis.header_row or 'n/a'}",
-                f"Matched headers: {', '.join(analysis.matched_headers) or 'none'}",
-                f"Missing headers: {', '.join(analysis.missing_headers) or 'none'}",
+                f"分类：{analysis.classification}",
+                f"工作表：{analysis.sheet_name}",
+                f"表头行：{analysis.header_row or 'n/a'}",
+                f"已匹配字段：{', '.join(analysis.matched_headers) or 'none'}",
+                f"缺失字段：{', '.join(analysis.missing_headers) or 'none'}",
                 analysis.message,
             ]
             message = "\n".join(lines)
@@ -618,7 +618,7 @@ class QuoteAutomationApp:
             enabled_labels.append("DOCX")
         if self.export_png.get():
             enabled_labels.append("PNG")
-        output_text = f"{len(enabled_labels)} formats active: {' / '.join(enabled_labels)}"
+        output_text = f"已启用 {len(enabled_labels)} 种格式：{' / '.join(enabled_labels)}"
         if self.export_summary_label is not None:
             self.export_summary_label.configure(text=output_text)
 
@@ -626,12 +626,12 @@ class QuoteAutomationApp:
         input_name = input_path.name if input_path else "未选择输入文件"
         input_hint = "样例文件已预置，可直接替换为正式报价输入。" if input_path and input_path.exists() else "当前路径不存在，生成前需要修正。"
         if self.path_summary_label is not None:
-            self.path_summary_label.configure(text=f"Current source: {input_name}\n{input_hint}")
+            self.path_summary_label.configure(text=f"当前输入文件：{input_name}\n{input_hint}")
 
         output_path = Path(self.output_dir.get()) if self.output_dir.get() else None
         output_name = str(output_path) if output_path else "未设置输出目录"
         if self.output_summary_label is not None:
-            self.output_summary_label.configure(text=f"Output folder: {output_name}")
+            self.output_summary_label.configure(text=f"当前输出目录：{output_name}")
 
         if self.hero_metric_label is not None:
             self.hero_metric_label.configure(text=template.display_name, fg=accent)
