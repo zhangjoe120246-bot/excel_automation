@@ -312,6 +312,44 @@ class RealWorkbookParsingTests(unittest.TestCase):
         self.assertEqual(analysis.classification, "product_import_template")
         self.assertIn("Category", analysis.detected_headers)
 
+    def test_analyze_quote_input_prefers_bilingual_quote_sheet_over_instruction_sheet(self) -> None:
+        workbook = FakeWorkbook(
+            [
+                FakeSheet(
+                    "报价单样表",
+                    [
+                        ["报价单样表（中文可适配模板）"],
+                        ["客户信息", "", "", "", "报价头信息"],
+                        ["客户名称", "上海星河贸易有限公司", "", "", "报价单号", "Q-20260312-001"],
+                        ["客户地址", "上海市浦东新区张江路 188 号 12 层", "", "", "生效日期", "2026-03-12"],
+                        ["联系方式", "王经理 / 138-0000-1234 / sales@example.com", "", "", "截止日期", "2026-03-27"],
+                        ["", "", "", "", "折扣率", "0.05"],
+                        ["", "", "", "", "备注", "以上价格含基础包装，不含现场安装。"],
+                        [""],
+                        ["序号", "品名 / Item", "规格描述 / Description", "数量 / Quantity", "单位 / Unit", "单价 / Unit Price", "金额 / Amount"],
+                        ["1", "Rubber Hose", "5m long rubber hose", "3", "pcs", "5.50", "16.50"],
+                    ],
+                ),
+                FakeSheet(
+                    "字段说明",
+                    [
+                        ["分组", "字段", "说明 / 示例"],
+                        ["客户信息", "客户名称", "例如：上海星河贸易有限公司"],
+                        ["商品表格", "品名 / Item", "商品或服务名称"],
+                    ],
+                ),
+            ]
+        )
+
+        analysis = self._analyze_with_workbook(workbook)
+
+        self.assertEqual(analysis.classification, "supported_quote_input")
+        self.assertEqual(analysis.sheet_name, "报价单样表")
+        self.assertIn("Item", analysis.matched_headers)
+        self.assertIn("Description", analysis.matched_headers)
+        self.assertIn("Quantity", analysis.matched_headers)
+        self.assertIn("Unit Price", analysis.matched_headers)
+
 
 if __name__ == "__main__":
     unittest.main()

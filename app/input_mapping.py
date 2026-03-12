@@ -138,6 +138,14 @@ WORKSHEET_NAME_ALIASES = (
     "报价",
     "报价单",
 )
+WORKSHEET_NAME_PENALTIES = (
+    "字段说明",
+    "说明",
+    "Instructions",
+    "Instruction",
+    "Readme",
+    "README",
+)
 
 HEADER_ALIAS_EXAMPLES = {
     "Item": "Item / Product Name / 品名",
@@ -249,7 +257,8 @@ class HeaderDetection:
 
 
 def _match_header(value: Any) -> tuple[str | None, int]:
-    token = normalize_lookup_token(value)
+    raw_text = normalize_text(value)
+    token = normalize_lookup_token(raw_text)
     if not token:
         return None, 0
 
@@ -260,6 +269,18 @@ def _match_header(value: Any) -> tuple[str | None, int]:
     alias_match = HEADER_ALIAS_INDEX.get(token)
     if alias_match:
         return alias_match, 2
+
+    # Support bilingual or combined labels such as "品名 / Item" and "规格描述 / Description".
+    for part in re.split(r"[\\/|（）()]+", raw_text):
+        part_token = normalize_lookup_token(part)
+        if not part_token:
+            continue
+        exact_match = CANONICAL_HEADER_INDEX.get(part_token)
+        if exact_match:
+            return exact_match, 3
+        alias_match = HEADER_ALIAS_INDEX.get(part_token)
+        if alias_match:
+            return alias_match, 2
     return None, 0
 
 
@@ -328,7 +349,14 @@ def build_missing_header_details(missing_headers: list[str]) -> str:
 
 
 def detect_sheet_name_bonus(sheet_name: str) -> int:
-    return 15 if normalize_lookup_token(sheet_name) in WORKSHEET_NAME_INDEX else 0
+    token = normalize_lookup_token(sheet_name)
+    if token in WORKSHEET_NAME_INDEX:
+        return 15
+    if any(alias_token in token for alias_token in WORKSHEET_NAME_INDEX):
+        return 10
+    if any(normalize_lookup_token(alias) in token for alias in WORKSHEET_NAME_PENALTIES):
+        return -25
+    return 0
 
 
 def looks_like_output_template(header_values: list[Any]) -> bool:
