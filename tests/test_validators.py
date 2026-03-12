@@ -10,16 +10,30 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate_meta({"customer_name": ""})
 
+    def test_validate_meta_supports_quotr_fields(self) -> None:
+        meta = validate_meta(
+            {
+                "customer_name": "Acme",
+                "customer_address": "Shanghai",
+                "customer_contact": "Liu Wei",
+                "quote_number": "ACME-001",
+                "valid_from": "2026-03-12",
+                "valid_till": "2026-03-26",
+                "remark": "Test remark",
+            }
+        )
+        self.assertEqual(meta.quote_number, "ACME-001")
+        self.assertEqual(meta.valid_from.isoformat(), "2026-03-12")
+
     def test_validate_items_returns_quote_items(self) -> None:
         items = validate_items(
             [
                 {
-                    "Product Name": "Pump",
-                    "Specification": "IP-200",
+                    "Item": "Pump",
+                    "Description": "Industrial pump",
                     "Unit": "pcs",
                     "Quantity": "2",
                     "Unit Price": "100",
-                    "Remark": "",
                 }
             ]
         )
@@ -31,12 +45,11 @@ class ValidatorTests(unittest.TestCase):
             validate_items(
                 [
                     {
-                        "Product Name": "Pump",
-                        "Specification": "IP-200",
+                        "Item": "Pump",
+                        "Description": "Industrial pump",
                         "Unit": "pcs",
                         "Quantity": "bad",
                         "Unit Price": "100",
-                        "Remark": "",
                     }
                 ]
             )
@@ -46,22 +59,20 @@ class ValidatorTests(unittest.TestCase):
             validate_items(
                 [
                     {
-                        "_row_number": 8,
-                        "Product Name": "Pump",
-                        "Specification": "IP-200",
+                        "_row_number": 11,
+                        "Item": "Pump",
+                        "Description": "Industrial pump",
                         "Unit": "pcs",
                         "Quantity": "2",
                         "Unit Price": "100",
-                        "Remark": "",
                     },
                     {
-                        "_row_number": 9,
-                        "Product Name": "Pump",
-                        "Specification": "IP-200",
+                        "_row_number": 12,
+                        "Item": "Pump",
+                        "Description": "Industrial pump",
                         "Unit": "pcs",
                         "Quantity": "2",
                         "Unit Price": "100",
-                        "Remark": "",
                     },
                 ]
             )

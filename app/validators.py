@@ -71,9 +71,13 @@ def validate_meta(meta_payload: dict[str, Any]) -> QuoteMeta:
         raise ValidationError(ERR_CUSTOMER_REQUIRED)
     return QuoteMeta(
         customer_name=customer_name,
-        contact_person=normalize_text(meta_payload.get("contact_person")),
-        quote_date=parse_date(meta_payload.get("quote_date")),
+        customer_address=normalize_text(meta_payload.get("customer_address")),
+        customer_contact=normalize_text(meta_payload.get("customer_contact")),
+        quote_number=normalize_text(meta_payload.get("quote_number")),
+        valid_from=parse_date(meta_payload.get("valid_from")),
+        valid_till=parse_date(meta_payload.get("valid_till")),
         remark=normalize_text(meta_payload.get("remark")),
+        source_name=normalize_text(meta_payload.get("source_name")),
     )
 
 
@@ -86,28 +90,26 @@ def validate_items(item_payloads: list[dict[str, Any]]) -> list[QuoteItem]:
     duplicate_rows: list[tuple[int, int]] = []
     for fallback_row_number, row in enumerate(item_payloads, start=1):
         row_number = int(row.get("_row_number") or fallback_row_number)
-        product_name = normalize_text(row.get("Product Name"))
-        specification = normalize_text(row.get("Specification"))
+        item_name = normalize_text(row.get("Item"))
+        description = normalize_text(row.get("Description"))
         raw_unit = normalize_text(row.get("Unit"))
         unit = raw_unit or "pcs"
-        remark = normalize_text(row.get("Remark"))
 
         if not any(
             [
-                product_name,
-                specification,
+                item_name,
+                description,
                 normalize_text(row.get("Quantity")),
                 normalize_text(row.get("Unit Price")),
                 raw_unit,
-                remark,
             ]
         ):
             continue
 
-        if not product_name:
-            raise ValidationError(ERR_REQUIRED.format(field="商品名称", location=f"（第 {row_number} 行）"))
-        if not specification:
-            raise ValidationError(ERR_REQUIRED.format(field="规格型号", location=f"（第 {row_number} 行）"))
+        if not item_name:
+            raise ValidationError(ERR_REQUIRED.format(field="项目名称", location=f"（第 {row_number} 行）"))
+        if not description:
+            raise ValidationError(ERR_REQUIRED.format(field="项目描述", location=f"（第 {row_number} 行）"))
 
         quantity = parse_decimal(row.get("Quantity"), "数量", row_number)
         unit_price = parse_decimal(row.get("Unit Price"), "单价", row_number)
@@ -117,8 +119,8 @@ def validate_items(item_payloads: list[dict[str, Any]]) -> list[QuoteItem]:
             raise ValidationError(ERR_NON_NEGATIVE.format(field="单价", location=f"（第 {row_number} 行）"))
 
         duplicate_key = (
-            product_name.casefold(),
-            specification.casefold(),
+            item_name.casefold(),
+            description.casefold(),
             unit.casefold(),
             str(quantity.normalize()),
             str(unit_price.normalize()),
@@ -131,12 +133,11 @@ def validate_items(item_payloads: list[dict[str, Any]]) -> list[QuoteItem]:
 
         items.append(
             QuoteItem(
-                product_name=product_name,
-                specification=specification,
+                item_name=item_name,
+                description=description,
                 unit=unit,
                 quantity=quantity,
                 unit_price=unit_price,
-                remark=remark,
             )
         )
 

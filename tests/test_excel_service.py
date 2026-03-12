@@ -7,7 +7,9 @@ from openpyxl import load_workbook
 
 from app.excel_service import create_quote_template, create_sample_input, export_quote_to_excel, parse_quote_input
 from app.exceptions import ExportError, ValidationError
+from app.html_service import export_quote_to_html, render_quote_html
 from app.pdf_service import export_quote_to_pdf
+from app.template_registry import get_template, list_templates
 
 
 class ExcelServiceTests(unittest.TestCase):
@@ -29,20 +31,23 @@ class ExcelServiceTests(unittest.TestCase):
     def test_parse_and_export_quote_files(self) -> None:
         self._create_default_assets()
 
-        document = parse_quote_input(self.input_path)
+        document = parse_quote_input(self.input_path, template_name="apple")
         excel_path = export_quote_to_excel(document, self.output_dir, self.template_path)
         pdf_path = export_quote_to_pdf(document, self.output_dir / "sample_quote.pdf")
+        html_path = export_quote_to_html(document, self.output_dir)
 
         self.assertTrue(excel_path.exists())
         self.assertTrue(pdf_path.exists())
-        self.assertEqual(document.meta.customer_name, "Acme Trading")
+        self.assertTrue(html_path.exists())
+        self.assertEqual(document.customer_name, "Acme Trading")
         self.assertEqual(len(document.items), 3)
+        self.assertEqual(document.template_name, "apple")
 
     def test_parse_quote_input_rejects_missing_required_headers(self) -> None:
         self._create_default_assets()
         workbook = load_workbook(self.input_path)
         sheet = workbook.active
-        sheet["D7"] = "Amount"
+        sheet["D10"] = "Amount"
         workbook.save(self.input_path)
 
         with self.assertRaises(ValidationError) as context:
@@ -65,9 +70,9 @@ class ExcelServiceTests(unittest.TestCase):
         self._create_default_assets()
         document = parse_quote_input(self.input_path)
 
-        with patch("app.excel_service.load_workbook") as mocked_loader:
+        with patch("app.excel_service.Workbook") as mocked_workbook_type:
             workbook = load_workbook(self.template_path)
-            mocked_loader.return_value = workbook
+            mocked_workbook_type.return_value = workbook
             with patch.object(workbook, "save", side_effect=PermissionError):
                 with self.assertRaises(ExportError) as context:
                     export_quote_to_excel(document, self.output_dir, self.template_path)
@@ -83,24 +88,37 @@ class ExcelServiceTests(unittest.TestCase):
         document = parse_quote_input(self.input_path)
         excel_path = export_quote_to_excel(document, self.output_dir, self.template_path)
 
-        self.assertEqual(document.meta.customer_name, "上海星河贸易有限公司")
+        self.assertEqual(document.customer_name, "上海星河贸易有限公司")
         self.assertIn("上海星河贸易有限公司", excel_path.name)
 
     def test_parse_quote_input_handles_large_row_count(self) -> None:
         self._create_default_assets()
         workbook = load_workbook(self.input_path)
         sheet = workbook.active
-        for row_index in range(8, 208):
+        for row_index in range(11, 211):
             sheet.cell(row=row_index, column=1).value = f"Item {row_index}"
-            sheet.cell(row=row_index, column=2).value = f"Spec-{row_index}"
+            sheet.cell(row=row_index, column=2).value = f"Description {row_index}"
             sheet.cell(row=row_index, column=3).value = "pcs"
             sheet.cell(row=row_index, column=4).value = "2"
             sheet.cell(row=row_index, column=5).value = "10"
-            sheet.cell(row=row_index, column=6).value = ""
         workbook.save(self.input_path)
 
         document = parse_quote_input(self.input_path)
         self.assertEqual(len(document.items), 200)
+
+    def test_rendered_html_uses_template_sections(self) -> None:
+        self._create_default_assets()
+        document = parse_quote_input(self.input_path, template_name="simple")
+        html = render_quote_html(document)
+
+        self.assertIn("QUOTATION", html)
+        self.assertIn("CUSTOMER", html)
+        self.assertIn("Customer Acceptance", html)
+
+    def test_template_registry_exposes_simple_and_apple(self) -> None:
+        template_names = [template.name for template in list_templates()]
+        self.assertEqual(template_names, ["apple", "simple"])
+        self.assertEqual(get_template("apple").display_name, "Apple")
 
 
 if __name__ == "__main__":

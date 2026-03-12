@@ -9,3 +9,6 @@ build/
 *.spec
 output/*.xlsx
 output/*.pdf
+output/*.html
+reference/
+参考/

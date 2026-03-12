@@ -1,17 +1,27 @@
 # Excel Quote Automation Tool
 
-This repository now contains a local MVP for quotation generation.
+This repository now follows a `Quotr-style` quotation architecture in Python.
 
-Current version: `1.0.1`
+Current version: `1.1.0`
 
-The scope is intentionally narrow:
+The product shape is:
 
 - Read one standardized Excel input file
-- Validate customer and product data
-- Calculate totals and optional discount
-- Export a formatted quotation Excel file
-- Optionally export a PDF file
+- Build one unified quotation document
+- Apply a named visual template
+- Export the same quotation to Excel, PDF, and HTML
 - Support a simple desktop UI for non-technical users
+
+## Reference Direction
+
+This project now uses these local references:
+
+- `quotr` as the main product and template-system reference
+- `Invoices-Generator` as a lightweight Excel-to-document workflow reference
+
+Gap analysis:
+
+- [docs/QUOTR_GAP_ANALYSIS.md](C:/Users/gg/excel_automation/docs/QUOTR_GAP_ANALYSIS.md)
 
 ## Project Structure
 
@@ -22,15 +32,16 @@ excel_automation/
     ui.py
     config.py
     exceptions.py
+    messages.py
     models.py
     validators.py
     quote_service.py
+    template_registry.py
+    output_utils.py
     excel_service.py
     pdf_service.py
+    html_service.py
   docs/
-    DEVELOPMENT_PLAN.md
-    DEVELOPMENT_ROADMAP.md
-    SALES_PLAN.md
   sample_data/
   templates/
   tests/
@@ -40,27 +51,38 @@ excel_automation/
 
 ## Input Contract
 
-The first version uses one worksheet with fixed positions:
+The first worksheet uses fixed positions:
 
 - `B1`: Customer Name
-- `B2`: Contact Person
-- `B3`: Quote Date
-- `B4`: Remark
-- `B5`: Discount
-- Row `7`: Product table headers
-- Row `8+`: Product data
+- `B2`: Customer Address
+- `B3`: Customer Contact
+- `B4`: Quotation Number
+- `B5`: Valid From
+- `B6`: Valid Till
+- `B7`: Remark
+- `B8`: Discount
+- Row `10`: Item table headers
+- Row `11+`: Item rows
 
-Required product columns:
+Required item columns:
 
-- `Product Name`
-- `Specification`
+- `Item`
+- `Description`
 - `Quantity`
 - `Unit Price`
 
-Optional product columns:
+Optional item columns:
 
 - `Unit`
-- `Remark`
+
+## Templates
+
+Named quotation templates:
+
+- `simple`
+- `apple`
+
+The same quote document can be rendered with different templates.
 
 ## Quick Start
 
@@ -69,8 +91,8 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m app.main --bootstrap
-python -m app.main --input sample_data\sample_quote_input.xlsx --output output
-python -m app.main --input sample_data\sample_quote_input.xlsx --output output --pdf
+python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template simple
+python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template apple --pdf --html
 python -m app.main --ui
 ```
 
@@ -81,16 +103,17 @@ The UI supports:
 - Chinese labels and messages
 - Input file selection
 - Output folder selection
+- Template selection
 - Excel export
 - Optional PDF export
-- Success and error feedback
+- Optional HTML export
 
 ## Packaging
 
 Recommended packaging command:
 
 ```powershell
-pyinstaller --name ExcelQuoteTool --onefile --windowed app\main.py
+.\build.ps1
 ```
 
 Keep these beside the executable for delivery:
@@ -110,11 +133,12 @@ Run tests with:
 
 ```powershell
 python -m unittest discover -s tests
+python -m pytest -q tests
 ```
 
 ## Notes
 
 - The project uses local files only
-- PDF export requires `reportlab`
-- The app auto-creates the default template and sample input when bootstrapped
-- If the target file name already exists, the app appends a suffix such as `_01`
+- PDF export currently uses `reportlab`
+- The app can export Excel, PDF, and HTML from the same quotation data
+- The sample input can be force-refreshed with `--bootstrap`

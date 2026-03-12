@@ -2,45 +2,47 @@
 
 ## Purpose
 
-This tool converts one standardized Excel input file into a formatted quotation file.
+This tool converts one standardized Excel input file into a Quotr-style quotation document and exports it to multiple formats.
 
-Current version: `1.0.1`
+Current version: `1.1.0`
 
 ## Before Running
 
 - Install the project dependencies
-- Run the bootstrap command once if the sample input and template do not exist
+- Run the bootstrap command once to refresh the sample input
 
 ## Input File Rules
 
 Metadata cells:
 
 - `B1`: Customer Name
-- `B2`: Contact Person
-- `B3`: Quote Date
-- `B4`: Remark
-- `B5`: Discount
+- `B2`: Customer Address
+- `B3`: Customer Contact
+- `B4`: Quotation Number
+- `B5`: Valid From
+- `B6`: Valid Till
+- `B7`: Remark
+- `B8`: Discount
 
-Product table:
+Item table:
 
-- Header row is `7`
-- Data starts at row `8`
+- Header row is `10`
+- Data starts at row `11`
 
-Required product columns:
+Required item columns:
 
-- `Product Name`
-- `Specification`
+- `Item`
+- `Description`
 - `Quantity`
 - `Unit Price`
 
-Optional product columns:
+Optional item columns:
 
 - `Unit`
-- `Remark`
 
 ## CLI Usage
 
-Generate sample assets:
+Refresh sample assets:
 
 ```powershell
 python -m app.main --bootstrap
@@ -49,13 +51,13 @@ python -m app.main --bootstrap
 Generate Excel output:
 
 ```powershell
-python -m app.main --input sample_data\sample_quote_input.xlsx --output output
+python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template simple
 ```
 
-Generate Excel and PDF output:
+Generate Excel, PDF, and HTML output:
 
 ```powershell
-python -m app.main --input sample_data\sample_quote_input.xlsx --output output --pdf
+python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template apple --pdf --html
 ```
 
 ## Desktop UI
@@ -68,10 +70,18 @@ python -m app.main --ui
 
 ## Output Behavior
 
-- Excel output file name: `{customer_name}_quotation.xlsx`
-- PDF output file name: `{customer_name}_quotation.pdf`
+- Excel output file name: `{customer_name}_{template}_quotation.xlsx`
+- PDF output file name: `{customer_name}_{template}_quotation.pdf`
+- HTML output file name: `{customer_name}_{template}_quotation.html`
 - Files are saved into the selected output folder
 - If a file with the same name already exists, the tool creates a new file with a numeric suffix
+
+## Templates
+
+Available templates:
+
+- `simple`
+- `apple`
 
 ## Common Errors
 
@@ -79,7 +89,7 @@ python -m app.main --ui
 - Customer name is empty
 - Quantity is not numeric
 - Unit price is not numeric
-- Duplicate product rows exist
+- Duplicate item rows exist
 - Output file is locked by another program
 
 ## Packaging
@@ -88,4 +98,10 @@ Build the executable:
 
 ```powershell
 .\build.ps1
+```
+
+Clean build and test artifacts:
+
+```powershell
+.\clean.ps1
 ```
