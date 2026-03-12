@@ -84,8 +84,23 @@ class QuoteAutomationApp:
         self.template_title_label: tk.Label | None = None
         self.template_summary_label: tk.Label | None = None
         self.template_preview_panel: tk.Frame | None = None
+        self.template_preview_sheet: tk.Frame | None = None
         self.template_swatch: tk.Frame | None = None
         self.template_chip_labels: list[tk.Label] = []
+        self.preview_brand_label: tk.Label | None = None
+        self.preview_company_name_label: tk.Label | None = None
+        self.preview_company_meta_label: tk.Label | None = None
+        self.preview_quote_title_label: tk.Label | None = None
+        self.preview_info_panel: tk.Frame | None = None
+        self.preview_customer_title_label: tk.Label | None = None
+        self.preview_customer_value_label: tk.Label | None = None
+        self.preview_head_value_label: tk.Label | None = None
+        self.preview_item_header_labels: list[tk.Label] = []
+        self.preview_item_rows: list[tuple[tk.Label, tk.Label, tk.Label, tk.Label, tk.Label]] = []
+        self.preview_total_name_label: tk.Label | None = None
+        self.preview_total_value_label: tk.Label | None = None
+        self.preview_notes_label: tk.Label | None = None
+        self.preview_accept_label: tk.Label | None = None
         self.template_combobox: ttk.Combobox | None = None
         self.export_summary_label: tk.Label | None = None
         self.path_summary_label: tk.Label | None = None
@@ -502,53 +517,193 @@ class QuoteAutomationApp:
         template_box.bind("<<ComboboxSelected>>", self._on_template_selected)
         self.template_combobox = template_box
 
-        preview = tk.Frame(card, bg="#F8EFE8", highlightthickness=1, highlightbackground="#E4D5C8", padx=24, pady=24, height=420)
+        preview = tk.Frame(card, bg="#F3ECE4", highlightthickness=1, highlightbackground="#E4D5C8", padx=20, pady=20, height=520)
         preview.pack(fill="x")
         preview.pack_propagate(False)
         self.template_preview_panel = preview
-        self.template_swatch = tk.Frame(preview, bg="#AD132F", height=6)
-        self.template_swatch.pack(fill="x", pady=(0, 14))
-        self.template_badge_label = tk.Label(
-            preview,
-            text="SIMPLE",
-            bg="#F8EFE8",
-            fg="#8A3A3F",
+        sheet = tk.Frame(preview, bg="#FFFDFB", highlightthickness=1, highlightbackground="#DCCFC0", padx=24, pady=22)
+        sheet.pack(fill="both", expand=True)
+        self.template_preview_sheet = sheet
+
+        company_row = tk.Frame(sheet, bg="#FFFDFB")
+        company_row.pack(fill="x")
+        self.preview_brand_label = tk.Label(
+            company_row,
+            text="QB",
+            bg="#AD132F",
+            fg="#FFF9F2",
+            font=("Georgia", 18, "bold"),
+            padx=12,
+            pady=8,
+        )
+        self.preview_brand_label.pack(side="left")
+        company_copy = tk.Frame(company_row, bg="#FFFDFB")
+        company_copy.pack(side="right", anchor="e")
+        self.preview_company_name_label = tk.Label(
+            company_copy,
+            text="Code Boxx",
+            bg="#FFFDFB",
+            fg=self.deep_ink,
+            font=("Georgia", 16, "bold"),
+        )
+        self.preview_company_name_label.pack(anchor="e")
+        self.preview_company_meta_label = tk.Label(
+            company_copy,
+            text="Street Address, City, State, Zip\nPhone xxx-xxx-xxx | doge@code-boxx.com",
+            bg="#FFFDFB",
+            fg=self.muted_ink,
+            font=("Segoe UI", 9),
+            justify="right",
+        )
+        self.preview_company_meta_label.pack(anchor="e", pady=(4, 0))
+
+        self.preview_quote_title_label = tk.Label(
+            sheet,
+            text="QUOTATION",
+            bg="#FFFDFB",
+            fg="#AD132F",
+            font=("Georgia", 28, "bold"),
+        )
+        self.preview_quote_title_label.pack(anchor="w", pady=(18, 12))
+
+        info_panel = tk.Frame(sheet, bg="#F3E8E3", highlightthickness=1, highlightbackground="#E0D2C7", padx=16, pady=14)
+        info_panel.pack(fill="x")
+        self.preview_info_panel = info_panel
+        customer_block = tk.Frame(info_panel, bg="#F3E8E3")
+        customer_block.pack(side="left", fill="x", expand=True)
+        self.preview_customer_title_label = tk.Label(
+            customer_block,
+            text="CUSTOMER",
+            bg="#F3E8E3",
+            fg=self.deep_ink,
             font=("Segoe UI Semibold", 9),
         )
-        self.template_badge_label.pack(anchor="w")
-        self.template_title_label = tk.Label(
-            preview,
-            text="Editorial Balance",
-            bg="#F8EFE8",
+        self.preview_customer_title_label.pack(anchor="w")
+        self.preview_customer_value_label = tk.Label(
+            customer_block,
+            text="Customer Name\nStreet Address\nCity, State, Zip\nTel, Email",
+            bg="#F3E8E3",
             fg=self.deep_ink,
-            font=("Georgia", 24, "bold"),
-        )
-        self.template_title_label.pack(anchor="w", pady=(16, 12))
-        self.template_summary_label = tk.Label(
-            preview,
-            text="",
-            bg="#F8EFE8",
-            fg=self.muted_ink,
-            font=("Segoe UI", 12),
-            wraplength=520,
+            font=("Segoe UI", 9),
             justify="left",
         )
-        self.template_summary_label.pack(anchor="w")
+        self.preview_customer_value_label.pack(anchor="w", pady=(6, 0))
+        head_block = tk.Frame(info_panel, bg="#F3E8E3")
+        head_block.pack(side="right", anchor="e")
+        self.preview_head_value_label = tk.Label(
+            head_block,
+            text="QUOTATION #  CB-123-456\nValid From  2011-11-11\nValid Till  2011-12-12",
+            bg="#F3E8E3",
+            fg=self.deep_ink,
+            font=("Segoe UI", 9),
+            justify="left",
+        )
+        self.preview_head_value_label.pack(anchor="e")
 
-        chip_row = tk.Frame(preview, bg="#F8EFE8")
-        chip_row.pack(anchor="w", pady=(14, 0))
-        for _ in range(3):
-            chip = tk.Label(
-                chip_row,
-                text="",
-                bg="#F1DDD6",
+        table = tk.Frame(sheet, bg="#FFFDFB")
+        table.pack(fill="x", pady=(18, 0))
+        header_row = tk.Frame(table, bg="#FFFDFB")
+        header_row.pack(fill="x")
+        for label_text, width in (("Item", 28), ("Quantity", 10), ("Unit Price", 12), ("Amount", 12)):
+            label = tk.Label(
+                header_row,
+                text=label_text,
+                bg="#FFFDFB",
                 fg=self.deep_ink,
-                font=("Segoe UI Semibold", 9),
-                padx=10,
-                pady=5,
+                font=("Segoe UI Semibold", 10),
+                anchor="w",
+                width=width,
+                padx=8,
+                pady=8,
             )
-            chip.pack(side="left", padx=(0, 8))
-            self.template_chip_labels.append(chip)
+            label.pack(side="left", fill="x", expand=label_text == "Item")
+            self.preview_item_header_labels.append(label)
+
+        sample_rows = (
+            ("Rubber Hose", "5m long rubber hose", "3", "$5.50", "$16.50"),
+            ("Rubber Duck", "Good bathtub companion", "8", "$4.20", "$33.60"),
+            ("Rubber Stamp", "For approval use", "3", "$12.30", "$36.90"),
+        )
+        for item, desc, qty, price, amount in sample_rows:
+            row = tk.Frame(table, bg="#FFFDFB")
+            row.pack(fill="x")
+            item_cell = tk.Frame(row, bg="#FFFDFB")
+            item_cell.pack(side="left", fill="x", expand=True)
+            item_label = tk.Label(
+                item_cell,
+                text=item,
+                bg="#FFFDFB",
+                fg=self.deep_ink,
+                font=("Segoe UI", 10),
+                anchor="w",
+                padx=8,
+                pady=4,
+            )
+            item_label.pack(anchor="w")
+            desc_label = tk.Label(
+                item_cell,
+                text=desc,
+                bg="#FFFDFB",
+                fg=self.muted_ink,
+                font=("Segoe UI", 8),
+                anchor="w",
+                padx=8,
+            )
+            desc_label.pack(anchor="w", pady=(0, 4))
+            qty_label = tk.Label(row, text=qty, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI", 10), width=10, anchor="w", padx=8)
+            qty_label.pack(side="left")
+            price_label = tk.Label(row, text=price, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI", 10), width=12, anchor="w", padx=8)
+            price_label.pack(side="left")
+            amount_label = tk.Label(row, text=amount, bg="#FFFDFB", fg=self.deep_ink, font=("Segoe UI Semibold", 10), width=12, anchor="w", padx=8)
+            amount_label.pack(side="left")
+            self.preview_item_rows.append((item_label, desc_label, qty_label, price_label, amount_label))
+
+        totals_row = tk.Frame(sheet, bg="#FFFDFB")
+        totals_row.pack(fill="x", pady=(16, 0))
+        spacer = tk.Frame(totals_row, bg="#FFFDFB")
+        spacer.pack(side="left", fill="x", expand=True)
+        totals_box = tk.Frame(totals_row, bg="#FAFAFA", highlightthickness=1, highlightbackground="#DDD0C3", padx=12, pady=10)
+        totals_box.pack(side="right")
+        self.preview_total_name_label = tk.Label(
+            totals_box,
+            text="GRAND TOTAL",
+            bg="#FAFAFA",
+            fg=self.deep_ink,
+            font=("Segoe UI Semibold", 10),
+        )
+        self.preview_total_name_label.pack(side="left")
+        self.preview_total_value_label = tk.Label(
+            totals_box,
+            text="$118.80",
+            bg="#FAFAFA",
+            fg=self.deep_ink,
+            font=("Segoe UI Semibold", 10),
+            padx=12,
+        )
+        self.preview_total_value_label.pack(side="left")
+
+        self.preview_notes_label = tk.Label(
+            sheet,
+            text="This quotation is not an invoice and it is non-contractual.\nYour terms and conditions here.",
+            bg="#EFEFEF",
+            fg=self.deep_ink,
+            font=("Segoe UI", 9),
+            justify="left",
+            padx=12,
+            pady=10,
+        )
+        self.preview_notes_label.pack(fill="x", pady=(18, 0))
+
+        self.preview_accept_label = tk.Label(
+            sheet,
+            text="Customer Acceptance   |   Signature   |   Name   |   Date",
+            bg="#FFFDFB",
+            fg=self.muted_ink,
+            font=("Segoe UI", 9),
+            justify="left",
+            pady=14,
+        )
+        self.preview_accept_label.pack(fill="x")
 
     def _build_action_card(self, card: tk.Frame) -> None:
         self.status_banner = tk.Label(
@@ -731,6 +886,13 @@ class QuoteAutomationApp:
         accent_deep = self._mix_color(accent, "#000000", 0.18)
         preview_bg = self._normalize_panel_background(template.info_background)
         preview_fg = self._best_text_color(preview_bg)
+        sheet_bg = "#FFFDFB"
+        info_bg = preview_bg if template.name == "apple" else accent_soft
+        info_fg = self._best_text_color(info_bg)
+        note_bg = template.notes_background if template.name == "apple" else "#EFEFEF"
+        note_fg = self._best_text_color(note_bg)
+        total_bg = template.totals_background if template.name == "apple" else "#FAFAFA"
+        total_fg = self._best_text_color(total_bg)
 
         combobox_style = ttk.Style(self.root)
         combobox_style.configure(
@@ -743,15 +905,51 @@ class QuoteAutomationApp:
         if self.template_swatch is not None:
             self.template_swatch.configure(bg=accent)
         if self.template_preview_panel is not None:
-            self.template_preview_panel.configure(bg=preview_bg, highlightbackground=accent_soft)
+            self.template_preview_panel.configure(bg=self.shell_bg, highlightbackground=accent_soft)
+        if self.template_preview_sheet is not None:
+            self.template_preview_sheet.configure(bg=sheet_bg, highlightbackground=accent_soft)
+        if self.preview_brand_label is not None:
+            self.preview_brand_label.configure(bg=accent, fg="#FFF9F2")
+        if self.preview_company_name_label is not None:
+            self.preview_company_name_label.configure(bg=sheet_bg, fg=self.deep_ink)
+        if self.preview_company_meta_label is not None:
+            self.preview_company_meta_label.configure(bg=sheet_bg, fg=self.muted_ink)
+        if self.preview_quote_title_label is not None:
+            self.preview_quote_title_label.configure(bg=sheet_bg, fg=accent)
+        if self.preview_info_panel is not None:
+            self.preview_info_panel.configure(bg=info_bg, highlightbackground=accent_soft)
+            for child in self.preview_info_panel.winfo_children():
+                child.configure(bg=info_bg)
         if self.template_badge_label is not None:
-            self.template_badge_label.configure(text=template.display_name.upper(), bg=preview_bg, fg=accent_deep)
+            self.template_badge_label.configure(text=template.display_name.upper(), bg=sheet_bg, fg=accent_deep)
         if self.template_title_label is not None:
-            self.template_title_label.configure(text=copy["headline"], bg=preview_bg, fg=preview_fg)
+            self.template_title_label.configure(text=copy["headline"], bg=sheet_bg, fg=accent if template.name == "simple" else "#FFF9F2")
         if self.template_summary_label is not None:
-            self.template_summary_label.configure(text=copy["summary"], bg=preview_bg, fg=self._mix_color(preview_fg, preview_bg, 0.32))
+            self.template_summary_label.configure(text=copy["summary"], bg=sheet_bg, fg=self.muted_ink)
         for chip, text in zip(self.template_chip_labels, copy["chips"], strict=True):
             chip.configure(text=text, bg=accent_soft, fg=accent_deep)
+        if self.preview_customer_title_label is not None:
+            self.preview_customer_title_label.configure(bg=info_bg, fg=info_fg)
+        if self.preview_customer_value_label is not None:
+            self.preview_customer_value_label.configure(bg=info_bg, fg=info_fg)
+        if self.preview_head_value_label is not None:
+            self.preview_head_value_label.configure(bg=info_bg, fg=info_fg)
+        for header in self.preview_item_header_labels:
+            header.configure(bg=sheet_bg, fg=self.deep_ink)
+        for item_label, desc_label, qty_label, price_label, amount_label in self.preview_item_rows:
+            item_label.configure(bg=sheet_bg, fg=self.deep_ink)
+            desc_label.configure(bg=sheet_bg, fg=template.muted_text if template.name == "apple" else self.muted_ink)
+            qty_label.configure(bg=sheet_bg, fg=self.deep_ink)
+            price_label.configure(bg=sheet_bg, fg=self.deep_ink)
+            amount_label.configure(bg=sheet_bg, fg=self.deep_ink)
+        if self.preview_total_name_label is not None:
+            self.preview_total_name_label.configure(bg=total_bg, fg=total_fg)
+        if self.preview_total_value_label is not None:
+            self.preview_total_value_label.configure(bg=total_bg, fg=total_fg)
+        if self.preview_notes_label is not None:
+            self.preview_notes_label.configure(bg=note_bg, fg=note_fg)
+        if self.preview_accept_label is not None:
+            self.preview_accept_label.configure(bg=sheet_bg, fg=template.muted_text if template.name == "apple" else self.muted_ink)
 
         enabled_labels = ["Excel"]
         if self.export_pdf.get():
