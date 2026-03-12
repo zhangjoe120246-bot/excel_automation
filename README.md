@@ -2,7 +2,7 @@
 
 This repository now follows a `Quotr-style` quotation architecture in Python.
 
-Current version: `1.1.0`
+Current version: `1.2.0`
 
 Core stack:
 
@@ -15,7 +15,7 @@ The product shape is:
 - Read one standardized Excel input file
 - Build one unified quotation document
 - Apply a named visual template
-- Export the same quotation to Excel, PDF, and HTML
+- Export the same quotation to Excel, PDF, HTML, DOCX, and PNG
 - Support a simple desktop UI for non-technical users
 
 ## Reference Direction
@@ -27,12 +27,12 @@ This project now uses these local references:
 
 Gap analysis:
 
-- [docs/QUOTR_GAP_ANALYSIS.md](C:/Users/gg/excel_automation_worktrees/pandas-xlwings-pdfme/docs/QUOTR_GAP_ANALYSIS.md)
+- [docs/QUOTR_GAP_ANALYSIS.md](docs/QUOTR_GAP_ANALYSIS.md)
 
 ## Project Structure
 
 ```text
-pandas-xlwings-pdfme/
+excel_automation/
   app/
     main.py
     ui.py
@@ -47,6 +47,8 @@ pandas-xlwings-pdfme/
     excel_service.py
     pdf_service.py
     html_service.py
+    docx_service.py
+    png_service.py
   docs/
   sample_data/
   templates/
@@ -98,7 +100,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python -m app.main --bootstrap
 python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template simple
-python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template apple --pdf --html
+python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template apple --pdf --html --docx --png
 python -m app.main --ui
 ```
 
@@ -118,6 +120,8 @@ The UI supports:
 - Excel export
 - Optional PDF export
 - Optional HTML export
+- Optional DOCX export
+- Optional PNG export
 
 ## Packaging
 
@@ -152,5 +156,5 @@ python -m pytest -q tests
 - The project uses local files only
 - Excel read/write is implemented with `xlwings`
 - PDF export uses `pdfme`
-- The app can export Excel, PDF, and HTML from the same quotation data
+- The app can export Excel, PDF, HTML, DOCX, and PNG from the same quotation data
 - The sample input can be force-refreshed with `--bootstrap`

@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.models import QuoteDocument
-from app.output_utils import build_unique_output_path, sanitize_filename
+from app.output_utils import build_output_filename, build_unique_output_path
 from app.quote_service import format_currency
 from app.template_registry import get_template
 
@@ -96,7 +96,7 @@ def render_quote_html(document: QuoteDocument) -> str:
 
 def export_quote_to_html(document: QuoteDocument, output_dir: Path) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"{sanitize_filename(document.customer_name)}_{document.template_name}_quotation.html"
+    filename = build_output_filename(document.customer_name, document.template_name, "html")
     output_path = build_unique_output_path(output_dir, filename)
     output_path.write_text(render_quote_html(document), encoding="utf-8")
     return output_path

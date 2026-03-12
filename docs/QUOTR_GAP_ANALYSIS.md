@@ -120,6 +120,8 @@ Refactor target:
   - Excel export
   - PDF export
   - HTML export
+  - DOCX export
+  - PNG export
 
 ### Gap 4: UI Was Missing Template Awareness
 
@@ -175,6 +177,8 @@ To align this repository with `quotr` while keeping it as a Python desktop/local
 - Keep Excel input because that is central to this project
 - Add `quotr`-style named templates
 - Add HTML export because it is a natural part of the `quotr` output model
+- Add DOCX export to match the `quotr` output family more closely
+- Add PNG export for quick image-based sharing
 - Keep Excel export because this product still serves Excel-heavy users
 - Keep PDF export as a first-class output
 
@@ -187,6 +191,8 @@ Core modules after refactor:
 - `app/template_registry.py`
 - `app/html_service.py`
 - `app/pdf_service.py`
+- `app/docx_service.py`
+- `app/png_service.py`
 - `app/excel_service.py`
 
 Target flow:
@@ -204,6 +210,7 @@ This refactor is considered successful when:
 - The project uses a `quotr`-style quotation data model
 - The app supports more than one named template
 - The same quote data can render to Excel, PDF, and HTML
+- The same quote data can render to Excel, PDF, HTML, DOCX, and PNG
 - Template selection is exposed in UI and CLI
 - The product feels closer to a quotation generator than a one-off spreadsheet script
 
@@ -214,7 +221,6 @@ Even after the refactor, this project intentionally remains different from `quot
 - Python instead of PHP
 - Desktop/local workflow instead of browser-first PHP rendering
 - Excel input remains central
-- DOCX and PNG outputs are not yet implemented
 
 These differences are acceptable because the goal is not a line-by-line port.
 The goal is a Python quotation generator shaped by `quotr`'s architecture.

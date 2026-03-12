@@ -32,7 +32,7 @@ from app.config import (
 from app.exceptions import ExportError, ValidationError
 from app.messages import ERR_EXCEL_RUNTIME, ERR_INPUT_NOT_FOUND, ERR_MISSING_HEADERS, ERR_WRITE_OUTPUT
 from app.models import QuoteDocument
-from app.output_utils import build_unique_output_path, sanitize_filename
+from app.output_utils import build_output_filename, build_unique_output_path
 from app.quote_service import build_quote_document, format_currency
 from app.validators import normalize_header, parse_optional_decimal, validate_items, validate_meta
 
@@ -277,7 +277,7 @@ def export_quote_to_excel(
     totals_frame = pd.DataFrame([{"Label": total.label, "Amount": format_currency(total.amount)} for total in document.totals])
     head_frame = pd.DataFrame([{"Field": field.label, "Value": field.value} for field in document.head])
 
-    filename = f"{sanitize_filename(document.customer_name)}_{document.template_name}_quotation.xlsx"
+    filename = build_output_filename(document.customer_name, document.template_name, "xlsx")
     output_path = build_unique_output_path(output_dir, filename)
 
     with _excel_app() as app:

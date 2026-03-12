@@ -75,7 +75,7 @@ DEFAULT_TEMPLATE = "simple"
 @dataclass(frozen=True, slots=True)
 class AppSettings:
     app_name: str = "Excel 报价单自动化工具"
-    version: str = "1.1.0"
+    version: str = "1.2.0"
     default_quote_prefix: str = "quotation"
 
 
