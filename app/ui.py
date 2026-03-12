@@ -11,7 +11,6 @@ from app.exceptions import QuoteAutomationError
 from app.html_service import export_quote_to_html
 from app.messages import (
     APP_TITLE,
-    HELPER_TEXT,
     READY_TEXT,
     UI_BROWSE,
     UI_ANALYZE,
@@ -97,6 +96,9 @@ class QuoteAutomationApp:
         self.hero_metric_label: tk.Label | None = None
         self.hero_caption_label: tk.Label | None = None
         self.scroll_canvas: tk.Canvas | None = None
+        self.analysis_summary_label: tk.Label | None = None
+        self.compatibility_label: tk.Label | None = None
+        self.recent_outputs_label: tk.Label | None = None
 
         self._build()
 
@@ -147,14 +149,14 @@ class QuoteAutomationApp:
         source_card.pack(fill="x", anchor="n")
         self._build_source_card(source_body)
 
-        helper_card, helper_body = self._create_card(
-            shell,
-            eyebrow="INPUT CONTRACT",
-            title="输入规则与兼容说明",
-            description="当前支持固定布局、英文别名布局和中文布局三类报价输入表。",
+        insight_card, insight_body = self._create_card(
+            left_column,
+            eyebrow="INPUT SUMMARY",
+            title="输入分析摘要",
+            description="这里显示当前文件的可解析状态、兼容范围和最近一次导出结果。",
         )
-        helper_card.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(14, 0))
-        self._build_helper_card(helper_body)
+        insight_card.pack(fill="x", anchor="n", pady=(14, 0))
+        self._build_insight_card(insight_body)
 
         action_card, action_body = self._create_card(
             right_column,
@@ -413,22 +415,71 @@ class QuoteAutomationApp:
         )
         button.pack(side="right")
 
-    def _build_helper_card(self, card: tk.Frame) -> None:
-        helper_lines = [line for line in HELPER_TEXT.splitlines() if line]
-        for line in helper_lines:
-            if line.startswith("支持"):
-                tk.Label(card, text=line, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).pack(
-                    anchor="w"
-                )
-                continue
-            tk.Label(
-                card,
-                text=line,
-                bg=self.card_bg,
-                fg=self.muted_ink,
-                font=("Segoe UI", 9),
-                justify="left",
-            ).pack(anchor="w", pady=(4, 0))
+    def _build_insight_card(self, card: tk.Frame) -> None:
+        summary_panel = tk.Frame(card, bg="#FFF9F3", highlightthickness=1, highlightbackground="#E6D7CA", padx=14, pady=12)
+        summary_panel.pack(fill="x")
+        tk.Label(
+            summary_panel,
+            text="当前输入状态",
+            bg="#FFF9F3",
+            fg=self.muted_ink,
+            font=("Segoe UI Semibold", 9),
+        ).pack(anchor="w")
+        self.analysis_summary_label = tk.Label(
+            summary_panel,
+            text="尚未分析输入文件。先点击右侧“分析输入”，再决定是否生成报价单。",
+            bg="#FFF9F3",
+            fg=self.deep_ink,
+            font=("Segoe UI", 10),
+            justify="left",
+            wraplength=420,
+        )
+        self.analysis_summary_label.pack(anchor="w", pady=(8, 0))
+
+        compatibility_panel = tk.Frame(card, bg="#FFF9F3", highlightthickness=1, highlightbackground="#E6D7CA", padx=14, pady=12)
+        compatibility_panel.pack(fill="x", pady=(12, 0))
+        tk.Label(
+            compatibility_panel,
+            text="兼容范围",
+            bg="#FFF9F3",
+            fg=self.muted_ink,
+            font=("Segoe UI Semibold", 9),
+        ).pack(anchor="w")
+        self.compatibility_label = tk.Label(
+            compatibility_panel,
+            text=(
+                "- 支持固定报价布局\n"
+                "- 支持英文别名布局\n"
+                "- 支持中文字段布局\n"
+                "- 不直接支持成品报价模板和商品导入模板"
+            ),
+            bg="#FFF9F3",
+            fg=self.deep_ink,
+            font=("Segoe UI", 10),
+            justify="left",
+            wraplength=420,
+        )
+        self.compatibility_label.pack(anchor="w", pady=(8, 0))
+
+        recent_panel = tk.Frame(card, bg="#FFF9F3", highlightthickness=1, highlightbackground="#E6D7CA", padx=14, pady=12)
+        recent_panel.pack(fill="x", pady=(12, 0))
+        tk.Label(
+            recent_panel,
+            text="最近导出",
+            bg="#FFF9F3",
+            fg=self.muted_ink,
+            font=("Segoe UI Semibold", 9),
+        ).pack(anchor="w")
+        self.recent_outputs_label = tk.Label(
+            recent_panel,
+            text="还没有生成结果。导出完成后会在这里显示最新文件。",
+            bg="#FFF9F3",
+            fg=self.deep_ink,
+            font=("Segoe UI", 10),
+            justify="left",
+            wraplength=420,
+        )
+        self.recent_outputs_label.pack(anchor="w", pady=(8, 0))
 
     def _build_template_card(self, card: tk.Frame) -> None:
         tk.Label(card, text=UI_TEMPLATE_LABEL, bg=self.card_bg, fg=self.deep_ink, font=("Segoe UI Semibold", 10)).pack(
@@ -645,12 +696,25 @@ class QuoteAutomationApp:
             ]
             message = "\n".join(lines)
             self.status_text.set(message)
+            if self.analysis_summary_label is not None:
+                summary = (
+                    f"分类：{analysis.classification}\n"
+                    f"工作表：{analysis.sheet_name}\n"
+                    f"表头行：{analysis.header_row or 'n/a'}\n"
+                    f"已匹配字段：{', '.join(analysis.matched_headers) or 'none'}\n"
+                    f"{analysis.message}"
+                )
+                self.analysis_summary_label.configure(text=summary)
             messagebox.showinfo(UI_ANALYZE_TITLE, message)
         except QuoteAutomationError as exc:
             self.status_text.set(str(exc))
+            if self.analysis_summary_label is not None:
+                self.analysis_summary_label.configure(text=f"输入分析失败：\n{exc}")
             messagebox.showerror(UI_ERROR_TITLE, str(exc))
         except Exception as exc:  # pragma: no cover
             self.status_text.set(str(exc))
+            if self.analysis_summary_label is not None:
+                self.analysis_summary_label.configure(text=f"输入分析失败：\n{exc}")
             messagebox.showerror(UI_UNEXPECTED_TITLE, str(exc))
 
     def _refresh_visual_state(self, *_args: object) -> None:
@@ -750,6 +814,8 @@ class QuoteAutomationApp:
             if self.export_png.get():
                 generated_paths.append(str(export_quote_to_png(document, base_output_dir)))
             self.status_text.set("已生成文件：\n" + "\n".join(generated_paths))
+            if self.recent_outputs_label is not None:
+                self.recent_outputs_label.configure(text="\n".join(generated_paths))
             messagebox.showinfo(UI_SUCCESS_TITLE, "报价单生成成功。\n" + "\n".join(generated_paths))
         except QuoteAutomationError as exc:
             self.status_text.set(str(exc))
