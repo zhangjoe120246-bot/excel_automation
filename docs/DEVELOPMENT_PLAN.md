@@ -39,9 +39,9 @@ Required:
 
 - `Python`
 - `pandas`
-- `openpyxl`
 - `xlwings`
 - `pdfme`
+- Local Microsoft Excel installation
 
 Recommended:
 

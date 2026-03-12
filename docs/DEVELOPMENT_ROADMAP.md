@@ -11,6 +11,12 @@ Core product target:
 
 `Excel Quote Automation Tool`
 
+Implementation stack for the current direction:
+
+- `pandas`
+- `xlwings`
+- `pdfme`
+
 ## Development Principles
 
 - Start with one narrow workflow
