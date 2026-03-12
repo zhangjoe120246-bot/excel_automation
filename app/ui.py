@@ -96,6 +96,7 @@ class QuoteAutomationApp:
         self.analyze_button: tk.Button | None = None
         self.hero_metric_label: tk.Label | None = None
         self.hero_caption_label: tk.Label | None = None
+        self.scroll_canvas: tk.Canvas | None = None
 
         self._build()
 
@@ -103,8 +104,29 @@ class QuoteAutomationApp:
         self._configure_styles()
         self.root.configure(bg=self.base_bg)
 
-        shell = tk.Frame(self.root, bg=self.shell_bg, padx=22, pady=20)
-        shell.pack(fill="both", expand=True)
+        viewport = tk.Frame(self.root, bg=self.base_bg)
+        viewport.pack(fill="both", expand=True)
+
+        canvas = tk.Canvas(viewport, bg=self.base_bg, highlightthickness=0, bd=0)
+        scrollbar = ttk.Scrollbar(viewport, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self.scroll_canvas = canvas
+
+        shell = tk.Frame(canvas, bg=self.shell_bg, padx=22, pady=20)
+        shell.bind(
+            "<Configure>",
+            lambda _event: canvas.configure(scrollregion=canvas.bbox("all")),
+        )
+        shell.bind("<Enter>", self._bind_mousewheel)
+        shell.bind("<Leave>", self._unbind_mousewheel)
+        canvas.bind(
+            "<Configure>",
+            lambda event: canvas.itemconfigure("shell_window", width=event.width),
+        )
+        canvas.create_window((0, 0), window=shell, anchor="nw", tags=("shell_window",))
+
         shell.grid_columnconfigure(0, weight=7)
         shell.grid_columnconfigure(1, weight=5)
 
@@ -134,23 +156,23 @@ class QuoteAutomationApp:
         helper_card.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(14, 0))
         self._build_helper_card(helper_body)
 
-        template_card, template_body = self._create_card(
-            right_column,
-            eyebrow="模板",
-            title="报价样式",
-            description="模板会影响颜色、信息区风格和导出文档的整体观感。",
-        )
-        template_card.pack(fill="x", anchor="n")
-        self._build_template_card(template_body)
-
         action_card, action_body = self._create_card(
             right_column,
             eyebrow="操作",
             title="生成报价单",
             description="先确认输入是否可用，再一键导出到目标文件夹。",
         )
-        action_card.pack(fill="x", anchor="n", pady=(14, 0))
+        action_card.pack(fill="x", anchor="n")
         self._build_action_card(action_body)
+
+        template_card, template_body = self._create_card(
+            right_column,
+            eyebrow="模板",
+            title="报价样式",
+            description="模板会影响颜色、信息区风格和导出文档的整体观感。",
+        )
+        template_card.pack(fill="x", anchor="n", pady=(14, 0))
+        self._build_template_card(template_body)
 
         for variable in (self.template_name, self.input_path, self.output_dir):
             variable.trace_add("write", self._refresh_visual_state)
@@ -565,6 +587,16 @@ class QuoteAutomationApp:
         directory = filedialog.askdirectory()
         if directory:
             self.output_dir.set(directory)
+
+    def _bind_mousewheel(self, _event: tk.Event[tk.Misc]) -> None:
+        self.root.bind_all("<MouseWheel>", self._on_mousewheel)
+
+    def _unbind_mousewheel(self, _event: tk.Event[tk.Misc]) -> None:
+        self.root.unbind_all("<MouseWheel>")
+
+    def _on_mousewheel(self, event: tk.Event[tk.Misc]) -> None:
+        if self.scroll_canvas is not None:
+            self.scroll_canvas.yview_scroll(int(-event.delta / 120), "units")
 
     def _on_template_selected(self, _event: tk.Event[tk.Misc]) -> None:
         selected = self.template_display.get()
