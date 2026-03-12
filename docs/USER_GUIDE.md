@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This tool converts one standardized Excel input file into a Quotr-style quotation document and exports it to multiple formats.
+This tool converts supported Excel workbook layouts into one Quotr-style quotation document and exports it to multiple formats.
 
 Current version: `1.2.0`
 
@@ -10,25 +10,23 @@ Current version: `1.2.0`
 
 - Install the project dependencies
 - Ensure Microsoft Excel is installed locally for `xlwings`
-- Run the bootstrap command once to refresh the sample input
+- Run the bootstrap command once to refresh the sample input files
 
 ## Input File Rules
 
-Metadata cells:
+The parser supports a small set of workbook variations while keeping one unified quote model.
 
-- `B1`: Customer Name
-- `B2`: Customer Address
-- `B3`: Customer Contact
-- `B4`: Quotation Number
-- `B5`: Valid From
-- `B6`: Valid Till
-- `B7`: Remark
-- `B8`: Discount
+Supported metadata patterns:
 
-Item table:
+- Fixed cells such as `B1:B8` with labels in column `A`
+- Row-based label/value pairs such as `Customer -> Acme Trading`
+- English and Chinese labels for customer info, quote number, dates, remark, and discount
 
-- Header row is `10`
-- Data starts at row `11`
+Supported table patterns:
+
+- Auto-detect the worksheet instead of always using the first worksheet
+- Auto-detect the header row instead of assuming row `10`
+- Header aliases such as `Product Name`, `Specification`, `Qty`, `Sales Price`, `品名`, `规格型号`, `数量`, `单价`
 
 Required item columns:
 
@@ -41,6 +39,10 @@ Optional item columns:
 
 - `Unit`
 
+Detailed supported layouts:
+
+- [docs/SUPPORTED_WORKBOOK_LAYOUTS.md](C:/Users/gg/excel_automation/docs/SUPPORTED_WORKBOOK_LAYOUTS.md)
+
 ## CLI Usage
 
 Refresh sample assets:
@@ -49,10 +51,28 @@ Refresh sample assets:
 python -m app.main --bootstrap
 ```
 
+Bootstrap now refreshes these sample files:
+
+- `sample_data\sample_quote_input.xlsx`
+- `sample_data\sample_quote_input_alias_layout.xlsx`
+- `sample_data\sample_quote_input_chinese_layout.xlsx`
+
 Generate Excel output:
 
 ```powershell
 python -m app.main --input sample_data\sample_quote_input.xlsx --output output --template simple
+```
+
+Generate from the English alias layout sample:
+
+```powershell
+python -m app.main --input sample_data\sample_quote_input_alias_layout.xlsx --output output --template simple
+```
+
+Generate from the Chinese layout sample:
+
+```powershell
+python -m app.main --input sample_data\sample_quote_input_chinese_layout.xlsx --output output --template apple --pdf
 ```
 
 Generate Excel, PDF, HTML, DOCX, and PNG output:
@@ -89,6 +109,8 @@ Available templates:
 ## Common Errors
 
 - Missing required headers
+- Workbook layout is not recognized
+- A worksheet is close to valid but still misses one or more canonical field mappings
 - Customer name is empty
 - Quantity is not numeric
 - Unit price is not numeric
